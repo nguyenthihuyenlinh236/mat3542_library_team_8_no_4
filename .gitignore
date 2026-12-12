@@ -1,0 +1,16 @@
+# Local runtime / secrets
+.env
+.env.*
+!.env.example
+*.log
+node_modules/
+vendor/
+dist/
+coverage/
+.DS_Store
+.idea/
+.vscode/
+final-api/web/avatar/*
+!final-api/web/avatar/.gitkeep
+final-api/web/cover/*
+!final-api/web/cover/.gitkeep

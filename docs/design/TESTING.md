@@ -1,0 +1,5 @@
+# Verification baseline
+- Each Issue: positive, negative, edge, access control, DB checks and Vue→PHP→DB as applicable; tests against isolated SQL fixtures, not hardcoded UI. Actual command/output evidence only. Runtime evidence WEB-003; CI harness WEB-008 (not installed yet).
+- G1: login/logout, wrong role, category list/create, history summary/detail, clean setup. G2: real SMTP activation/reset and failure rollback, account/catalog/lending/return/renew integrated.
+- G3: full No1–18 BB acceptance; reader→book→lend→renew→return→stock/history; concurrent last copy and same-reader quota, concurrent quantity reduction, duplicate borrowing, overdue bands and due-date boundary, renewal ownership, repeated return, lock invalidates user session, email/token expiry and upload validation. Test both roles and public OPAC. Clean clone install and defense rehearsal. NC only if explicitly authorized; regression after NC.
+- Review B→A, C→B, A→C; CI is not sufficient for DoD. No test execution claimed at bootstrap. WEB-001 peer walkthrough and WEB-002/008 enforcement verification remain pending.
