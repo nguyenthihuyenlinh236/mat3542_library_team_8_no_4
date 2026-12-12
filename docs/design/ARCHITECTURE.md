@@ -1,5 +1,19 @@
-# Architecture baseline — approved 2026-12-13
+# Cấu trúc code
 
-### Architecture / runtime / security
-- Root final-api/ copy/reuse nguyên tắc 5 file starter (không sửa docs/); final-frontend/ Vue SPA Vite + Vue Router; database/schema.sql, seed.sql; docs/design/{REQUIREMENTS,ARCHITECTURE,DATABASE_DESIGN,API_CONTRACT,TESTING}.md; AGENTS.md trên dev; .github workflows/PR template. PHP Model truy vấn PDO, Controller validate/authorize/response; shared common helpers. Không Laravel/JWT/microservices, không announcements feature ngoài đề. MySQL 8.4 LTS đề xuất (không phải phiên bản giảng viên bắt buộc), InnoDB utf8mb4; pin runtime theo assignment. PHPMailer qua Composer đề xuất, SMTP thật. Dev same-origin proxy hoặc allowlist starter + credentialed requests; local use 127.0.0.1 nhất quán. Production HTTPS, HttpOnly/SameSite=Lax cookie, Secure khi HTTPS; CSRF token header cho authenticated mutations, origin check + rate limit public actions; session_regenerate_id lúc login/đổi pass, tách admin/user session và không trust client role/id. User status recheck DB mỗi protected request; admin active recheck derived. Không log secret/token/password; env config và lockfile. PHP/DB timezone +07:00 (Asia/Ho_Chi_Minh) đồng nhất. SQL prepared, escape LIKE, whitelist sort. Dữ liệu thực qua DB, không hardcode demo UI.
-- Form create/edit/lend: input→server validation/confirm (read-only không persist, mask passwords)→save revalidate→completion; back giữ giá trị; lỗi field; upload multipart (không JSON >1MB); file giữ trong bộ nhớ UI trong bước confirm, gửi lại khi save, không tin filename client, MIME/size check cả hai bước; DB lưu basename ngẫu nhiên, không executable; dọn tệp mới nếu DB fail, tệp cũ sau commit. Không lưu password/token vào localStorage.
+Dùng bộ khung giảng viên trong `docs/final-api/` làm mẫu, giữ nguyên tài liệu gốc. Không viết lại helper có sẵn.
+
+- `final-api/app/common/`: db.php, api.php, auth.php, mail.php, upload.php, loan_rule.php — chỉ những hàm thực sự dùng chung.
+- `final-api/app/controller/`: nhận request, kiểm tra quyền, validation, gọi model và trả JSON.
+- `final-api/app/model/`: PDO prepared statements, truy vấn SQL và transaction liên quan dữ liệu.
+- `final-api/web/avatar/`, `web/cover/`: ảnh, DB chỉ lưu tên tệp.
+- `final-frontend/src/`: Vue views theo chức năng, components dùng chung, router, services/api.js; form và danh sách gọi PHP API thực tế.
+- `database/schema.sql`, `seed.sql`: sáu bảng và dữ liệu mẫu.
+
+Luồng: Vue → PHP Controller → Model → MySQL → JSON → Vue. Không cần thêm tầng trung gian. PHP 8.6.x, Vue 3.5.x, Node 26.x theo assignment (mốc 8.6.0/3.5.47/26.14.0). MySQL 8.4 LTS, Vite/Vue Router, PHPMailer là lựa chọn hỗ trợ đã đề xuất, không phải yêu cầu riêng của giảng viên. Kiểm tra môi trường thật; không tự hạ phiên bản.
+
+## Các quy ước cần dùng chung
+- A: auth/mail/header/form bạn đọc; B: API client/router/upload; C: SQL/PHP foundation/loan_rule/CI. Phối hợp khi sửa file chung.
+- Dùng PHP session, tách Admin/User, kiểm tra quyền và trạng thái ở server mỗi request được bảo vệ. Regenerate session khi login/đổi pass; CSRF cho thao tác ghi có session, origin allowlist/credentials theo starter, cookie HttpOnly/SameSite=Lax, Secure khi HTTPS. HTTPS khi triển khai công khai. Không tin role/id client, không lưu password/token ở localStorage.
+- Cấu hình DB/SMTP ngoài source, không log bí mật; đồng nhất timezone Asia/Ho_Chi_Minh cho PHP và DB. Dùng prepared SQL, escape LIKE, whitelist sort.
+- Form theo đề: nhập → xác nhận (PHP validate, chưa ghi, che mật khẩu) → lưu (validate lại) → hoàn tất. Giữ giá trị khi sửa lại, lỗi theo trường. Ảnh multipart, kiểm tra MIME/đuôi/dung lượng, tên mới an toàn, không thực thi; giữ ảnh cũ nếu không chọn, dọn ảnh sau khi DB thành công/thất bại phù hợp.
+- Dùng helper/starter thay vì tạo framework. Chỉ bổ sung cách xử lý tối thiểu khi nghiệp vụ cần.
