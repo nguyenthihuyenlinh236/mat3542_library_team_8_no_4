@@ -1,15 +1,15 @@
-# AGENTS — MAT3542 Team 8 No4
-## Authority and scope
-Approved D01–D07, P01–P06 (2026-12-13). Bootstrap authorization covers dev, governance, baseline documents and backlog only. **Implementation FROZEN; no Issue READY until explicit leader GO.** A: nguyenthihuyenlinh236 (leader); B: LangXiTrum2005; C: ducnt05. Review A by B, B by C, C by A. Do not infer authorization from assignee or open issue. Public repo: no credentials, personal data, private handoff or raw secrets.
-## Source of truth
-1. Instructor docs/assigne_list.md (scope, BB/NC, milestones), docs/No4_quan_ly_thu_vien.md (business/validation/DB), HTML (UI reference), docs/final-api (starter).
-2. AGENTS.md and approved docs/design on origin/dev; if conflicting with instructor docs, stop and escalate. Never rewrite instructor source.
-3. Approved Issue scope, contracts, PRs and actual test evidence. Do not change baseline without leader authorization.
-## Workflow
-dev integration; main release. Feature/fix branches from origin/dev, PR to dev; release PR dev→main. Initial governance bootstrap direct dev commit authorized once; thereafter no direct pushes/force push, no unauthorized merge/approve/close/assignee changes. Branch protection and CI enforcement must be verified, not assumed. One active writer per branch and shared file owner; WIP <=2 per assignee across sessions including review. Preflight verify remote HEAD, branch, PR, dependencies, ownership, WIP, prior writer stopped, explicit GO. Stop if preflight fails. No duplicate branches/PRs. Commit/push meaningful checkpoints only within authorized scope.
-## Technical invariants
-PHP starter Model–Controller, Vue 3, MySQL/InnoDB/PDO, PHP sessions, SMTP real email. Keep instructor starter intact; no Laravel/JWT/extra business modules. Six tables; availability and transaction status derived, rules from loan_rules. Lock user→book→transaction as applicable; validate and recheck under transaction; reject over-quota, overdue, duplicate, unavailable lending; conditional return/renew and IDOR protection. Admin and user passwords hash/verify. User status checked each request. Active user without code may borrow per No11; type change does not invalidate existing loans, block further lending at new quota. CSRF, prepared statements, MIME/size validation, safe uploads, no secrets/logging passwords. OPAC public. BB before NC; NC deferred unless authorized.
-## DoD
-Read assigned Issue and relevant instructor section; implement vertical DB→PHP→Vue with applicable tests, negative/boundary/role cases. Report actual commands/results, changed files, SHA/PR and blockers. Review correctness/contracts/security/data integrity/integration, CI green where available, authorized merge, post-merge verification. Distinguish IMPLEMENTED/INTEGRATED/VERIFIED/DONE. Never fabricate evidence. Codex prompt includes Session Preflight, Current verified context, Objective/scope, Non-goals, requirements/invariants, testing, Git/PR, Portable Checkpoint/Handoff Update. Codex cannot assume access to private handoff. All members must understand their own code.
-## Milestones
-Internal G0 14/12, G1 20/12, G2 29/12, BB freeze 03/01, G3 07/01/2027, report 14/01/2027. Official T2/T4 dates unknown. See Issue metadata. No implementation permission granted by this file.
+# Hướng dẫn phát triển — Web-Library
+
+## Yêu cầu và tổ chức code
+- Đọc `docs/assigne_list.md` (No4), `docs/No4_quan_ly_thu_vien.md`, HTML mẫu và `docs/final-api/`. Đây là tài liệu gốc; không sửa để hợp thức hóa code.
+- Dùng PHP Model–Controller theo starter, Vue và MySQL. Code rõ tên, hàm có nhiệm vụ cụ thể, dùng chung đúng chỗ; không thêm framework, tầng service/repository hoặc pattern không cần thiết.
+- Tuân thủ các hợp đồng dùng chung trong `docs/design/`, Issue và quy định giảng viên. Nếu có mâu thuẫn, báo nhóm trưởng trước khi sửa.
+- Giữ phân quyền server, validation, prepared SQL, hash mật khẩu, email thật, upload an toàn, sáu bảng và transaction mượn/trả/gia hạn. Không lưu trạng thái/tồn kho dư thừa. Không đưa secrets hoặc dữ liệu cá nhân vào repo.
+- Sinh viên tự viết, chạy, sửa và giải thích code. AI chỉ hỗ trợ giải thích, phân tích, gợi ý, review/debug trong phạm vi giảng viên cho phép; không làm bài thay. Khai báo trung thực nếu được yêu cầu.
+
+## Làm việc nhóm
+- A: nguyenthihuyenlinh236; B: LangXiTrum2005; C: ducnt05. A review C, C review B, B review A.
+- `dev` tích hợp, `main` release. Làm trên nhánh riêng từ dev, PR về dev, không direct/force push. Không tự merge, approve, đóng Issue hay đổi owner/status ngoài quyền cấp.
+- WIP tối đa 2/người, kể cả review và các phiên khác. Một người ghi một branch tại một thời điểm; kiểm tra HEAD, PR, dependency và quyền trước khi làm. Chỉ bắt đầu Issue READY được cấp phép. **Implementation FROZEN cho đến GO riêng của nhóm trưởng.** NC sau BB và có phép.
+- Kiểm thử luồng đúng, lỗi, biên, phân quyền và nghiệp vụ liên quan. Ghi kết quả thật; không báo PASS khi chưa chạy. Review tập trung lỗi ảnh hưởng thực tế; kiểm chứng sau merge trước DONE.
+- Mục tiêu nội bộ 07/01/2027; báo cáo 14/01/2027. Các mốc khác theo Issue. Không có quyền triển khai chỉ vì đọc file này.
