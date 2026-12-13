@@ -5,11 +5,11 @@
 - Dùng PHP Model–Controller theo starter, Vue và MySQL. Code rõ tên, hàm có nhiệm vụ cụ thể, dùng chung đúng chỗ; không thêm framework, tầng service/repository hoặc pattern không cần thiết.
 - Tuân thủ các hợp đồng dùng chung trong `docs/design/`, Issue và quy định giảng viên. Nếu có mâu thuẫn, báo nhóm trưởng trước khi sửa.
 - Giữ phân quyền server, validation, prepared SQL, hash mật khẩu, email thật, upload an toàn, sáu bảng và transaction mượn/trả/gia hạn. Không lưu trạng thái/tồn kho dư thừa. Không đưa secrets hoặc dữ liệu cá nhân vào repo.
-- Sinh viên tự viết, chạy, sửa và giải thích code. AI chỉ hỗ trợ giải thích, phân tích, gợi ý, review/debug trong phạm vi giảng viên cho phép; không làm bài thay. Khai báo trung thực nếu được yêu cầu.
+- AI-assisted development: trong phạm vi giảng viên cho phép và Issue READY thuộc ownership/GO đã cấp, Codex có thể trực tiếp viết/sửa code, debug, chạy test; commit/push nhánh riêng và tạo PR khi prompt cấp quyền cụ thể. Không bắt buộc sinh viên tự gõ từng dòng. Thành viên chịu trách nhiệm đọc diff, hiểu, kiểm thử/xác minh, giải thích và bảo vệ phần code; khai báo AI trung thực theo yêu cầu. Không vượt quy định môn học; nếu một thao tác chưa được phép thì không thực hiện.
 
 ## Làm việc nhóm
 - A: nguyenthihuyenlinh236; B: LangXiTrum2005; C: ducnt05. A review C, C review B, B review A.
 - `dev` tích hợp, `main` release. Làm trên nhánh riêng từ dev, PR về dev, không direct/force push. Không tự merge, approve, đóng Issue hay đổi owner/status ngoài quyền cấp.
-- WIP tối đa 2/người, kể cả review và các phiên khác. Một người ghi một branch tại một thời điểm; kiểm tra HEAD, PR, dependency và quyền trước khi làm. Chỉ bắt đầu Issue READY được cấp phép. **Implementation FROZEN cho đến GO riêng của nhóm trưởng.** NC sau BB và có phép.
+- WIP tối đa 2/người, kể cả review và các phiên khác. Một phiên ghi một branch tại một thời điểm, kể cả Codex; kiểm tra HEAD, PR, dependency và quyền trước khi làm. Chỉ bắt đầu Issue READY được cấp phép. **Implementation FROZEN cho đến GO riêng của nhóm trưởng.** NC sau BB và có phép.
 - Kiểm thử luồng đúng, lỗi, biên, phân quyền và nghiệp vụ liên quan. Ghi kết quả thật; không báo PASS khi chưa chạy. Review tập trung lỗi ảnh hưởng thực tế; kiểm chứng sau merge trước DONE.
 - Mục tiêu nội bộ 07/01/2027; báo cáo 14/01/2027. Các mốc khác theo Issue. Không có quyền triển khai chỉ vì đọc file này.

@@ -1,6 +1,6 @@
 # Checklist kiểm thử
 
-Mỗi thành viên tự chạy chức năng mình viết. Kiểm thử trực tiếp Vue → PHP → MySQL với dữ liệu mẫu. Ghi ngắn lệnh/bước thực hiện, kết quả thật và lỗi còn lại; không yêu cầu framework kiểm thử phức tạp. CI #8: PHP lint, npm ci/build và smoke test DB phù hợp, không dùng DB thật hay secrets. CI xanh không thay nghiệm thu.
+Mỗi thành viên chịu trách nhiệm kiểm thử và xác minh chức năng thuộc ownership, kể cả code do Codex hỗ trợ trong phạm vi được phép. Kiểm thử trực tiếp Vue → PHP → MySQL với dữ liệu mẫu. Ghi ngắn lệnh/bước thực hiện, kết quả thật và lỗi còn lại; không yêu cầu framework kiểm thử phức tạp. CI #8: PHP lint, npm ci/build và smoke test DB phù hợp, không dùng DB thật hay secrets. CI xanh không thay nghiệm thu.
 
 | Mốc | Kiểm tra |
 |---|---|
