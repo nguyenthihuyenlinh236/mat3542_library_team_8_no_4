@@ -4,18 +4,18 @@ Tài liệu chính: [phân công giảng viên](../assigne_list.md), [đặc t�
 
 | No | Chức năng | Người | Issue | Mốc nội bộ |
 |---|---|---|---|---|
-| 1 | Login/logout, Home/header; quên mật khẩu; dashboard | A, A, C | #9, #11, #29 | G1/G2/G3 |
-| 2–4 | Tìm/xóa, thêm, sửa thể loại | B | #16–18 | G1/G2 |
-| 5–7 | Tìm/xóa, thêm, sửa sách | B | #19–21 | G2 |
-| 8–9 | Quản lý và thêm bạn đọc | A | #12–13 | G2 |
-| 10 | Sửa bạn đọc, dùng chung form No9 | B | #22 | G3 |
-| 11–12 | Mượn, sổ cái, trả/gia hạn | C | #26–27 | G2 |
-| 13 | Lịch sử theo sách/bạn đọc | C | #24 | G1 |
-| 14–15 | Đăng ký, kích hoạt email | A | #14 | G2 |
-| 16 | Hồ sơ, đổi mật khẩu | A | #15 | G3 |
-| 17 | Tra cứu công khai và trang chi tiết | B | #23 | G3 |
-| 18 | Sách của tôi, tự gia hạn | C | #28 | G3 |
-| NC | Batch, popup sách/ảnh, popup lịch sử | A/B/C | #34–36 | Tùy chọn |
+| 1 | Login/logout, Home/header; quên mật khẩu; dashboard | Linh, Linh, Đức | #9, #11, #29 | G1/G2/G3 |
+| 2–4 | Tìm/xóa, thêm, sửa thể loại | Chung | #16–18 | G1/G2 |
+| 5–7 | Tìm/xóa, thêm, sửa sách | Chung | #19–21 | G2 |
+| 8–9 | Quản lý và thêm bạn đọc | Linh | #12–13 | G2 |
+| 10 | Sửa bạn đọc, dùng chung form No9 | Chung | #22 | G3 |
+| 11–12 | Mượn, sổ cái, trả/gia hạn | Đức | #26–27 | G2 |
+| 13 | Lịch sử theo sách/bạn đọc | Đức | #24 | G1 |
+| 14–15 | Đăng ký, kích hoạt email | Linh | #14 | G2 |
+| 16 | Hồ sơ, đổi mật khẩu | Linh | #15 | G3 |
+| 17 | Tra cứu công khai và trang chi tiết | Chung | #23 | G3 |
+| 18 | Sách của tôi, tự gia hạn | Đức | #28 | G3 |
+| NC | Batch, popup sách/ảnh, popup lịch sử | Linh/Chung/Đức | #34–36 | Tùy chọn |
 
 Việc chung: #1–8 baseline, Git, runtime, SQL, PHP/Vue, upload, CI cơ bản; #10 mail; #25 loan_rule; #30–33 tích hợp, nghiệm thu, báo cáo/bảo vệ. Mỗi thành viên làm trọn DB → PHP → Vue cho mảng mình. BB trước NC; chi tiết bằng trang riêng nếu không làm popup. G0 14/12, G1 20/12, G2 29/12, BB freeze 03/01, G3 07/01/2027; báo cáo 14/01. T2/T4 chính thức chưa xác nhận.
 

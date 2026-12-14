@@ -15,4 +15,4 @@ Mỗi thành viên chịu trách nhiệm kiểm thử và xác minh chức năng
 - Trả lặp bị chặn; gia hạn sai điều kiện bị chặn; ngày đến hạn vẫn được gia hạn nếu còn lượt. Nhóm quá hạn 1–3/4–7/8–14/>14 đúng. Sổ cái, kho, lịch sử, OPAC và dashboard khớp DB.
 - NC nếu được cấp phép: chạy lại BB sau thay đổi.
 
-Review A→C, C→B, B→A. Sau merge kiểm chứng lại; ghi evidence thật, không báo PASS khi chưa chạy. Cài lại từ clone sạch, mỗi thành viên demo và giải thích phần mình. #1/#2/#8 vẫn cần nghiệm thu theo Issue; file này không phải evidence đã chạy test.
+Review Linh→Đức, Đức→Chung, Chung→Linh. Sau merge kiểm chứng lại; ghi evidence thật, không báo PASS khi chưa chạy. Cài lại từ clone sạch, mỗi thành viên demo và giải thích phần mình. #1/#2/#8 vẫn cần nghiệm thu theo Issue; file này không phải evidence đã chạy test.
