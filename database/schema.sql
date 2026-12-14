@@ -1,5 +1,6 @@
 -- WEB-004: Library database schema.
 -- MySQL 8.4 / InnoDB / utf8mb4. This file does not create or select a database.
+-- Destructive: drops the six tables. Run only on a disposable demo/test database, never production.
 
 SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS book_transactions;
@@ -88,7 +89,7 @@ CREATE TABLE books (
     name VARCHAR(250) NOT NULL,
     author VARCHAR(250) NOT NULL,
     publisher VARCHAR(100) NOT NULL,
-    publish_year SMALLINT UNSIGNED NOT NULL,
+    publish_year SMALLINT UNSIGNED NULL,
     shelf VARCHAR(20) NOT NULL,
     quantity SMALLINT UNSIGNED NOT NULL DEFAULT 1,
     cover VARCHAR(250) NOT NULL DEFAULT '',
@@ -103,7 +104,10 @@ CREATE TABLE books (
     CONSTRAINT fk_books_category FOREIGN KEY (category_id) REFERENCES categories (id)
         ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT chk_books_isbn CHECK (isbn IS NULL OR isbn REGEXP '^[0-9]{10}([0-9]{3})?$'),
-    CONSTRAINT chk_books_publish_year CHECK (publish_year BETWEEN 1000 AND 9999),
+    -- The application must enforce the moving upper bound (the current year); CHECK expressions stay deterministic.
+    CONSTRAINT chk_books_publish_year CHECK (
+        publish_year IS NULL OR publish_year BETWEEN 1900 AND 9999
+    ),
     CONSTRAINT chk_books_quantity CHECK (quantity > 0)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
 
