@@ -23,10 +23,7 @@ class ApiException extends RuntimeException
  * Configure error logging, the timezone, JSON exception handling, and CORS.
  * Call this once before processing a request or sending any output.
  */
-function api_init(array $allowedOrigins = [
-    'http://localhost:5173',
-    'http://127.0.0.1:5173',
-]): void {
+function api_init(?array $allowedOrigins = null): void {
     ini_set('display_errors', '0');
     ini_set('log_errors', '1');
     error_reporting(E_ALL);
@@ -41,7 +38,28 @@ function api_init(array $allowedOrigins = [
         json_response(false, 'Server error. Please check the database settings and PHP logs.', null, 500);
     });
 
-    handle_cors($allowedOrigins);
+    handle_cors($allowedOrigins ?? cors_allowed_origins());
+}
+
+/**
+ * Read the comma-separated CORS allowlist without allowing a wildcard origin
+ * while credentials are enabled.
+ */
+function cors_allowed_origins(): array
+{
+    $configured = getenv('CORS_ALLOWED_ORIGINS');
+    if ($configured === false || trim($configured) === '') {
+        return [
+            'http://localhost:5173',
+            'http://127.0.0.1:5173',
+        ];
+    }
+
+    $origins = array_values(array_filter(array_map('trim', explode(',', $configured))));
+    if (in_array('*', $origins, true)) {
+        throw new ApiException(500, 'CORS configuration cannot use a wildcard origin with credentials.');
+    }
+    return $origins;
 }
 
 /**

@@ -10,13 +10,14 @@ function positive_integer(mixed $value, string $field): int
     return (int) $value;
 }
 
-function pagination_params(array $query): array
+function pagination_params(array $query, array $allowedPerPage = [10, 20]): array
 {
     $page = positive_integer($query['page'] ?? 1, 'page');
-    $perPage = positive_integer($query['per_page'] ?? 5, 'per_page');
-    if ($perPage > 100 || $page > 1000000) {
-        throw new ApiException(422, 'Pagination parameters exceed the allowed limits.', [
-            'pagination' => 'page must not exceed 1000000; per_page must not exceed 100.',
+    $perPage = positive_integer($query['per_page'] ?? 10, 'per_page');
+    if ($page > 1000000 || !in_array($perPage, $allowedPerPage, true)) {
+        throw new ApiException(422, 'Invalid pagination parameters.', [
+            'pagination' => 'page must not exceed 1000000; per_page must be one of: '
+                . implode(', ', $allowedPerPage) . '.',
         ]);
     }
     return ['page' => $page, 'per_page' => $perPage, 'offset' => ($page - 1) * $perPage];
