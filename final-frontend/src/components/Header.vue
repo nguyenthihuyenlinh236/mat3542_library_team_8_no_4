@@ -1,3 +1,33 @@
+<script>
+// Dùng chung tạm thời cho đến khi có API client của WEB-006.
+export function authBaseUrl() {
+  const local = ['localhost', '127.0.0.1']
+  const { hostname, protocol } = window.location
+  const configured = import.meta.env.VITE_API_BASE_URL?.trim()
+  if (!configured && local.includes(hostname)) {
+    return new URL(`${protocol}//${hostname}:8000/app/controller/`)
+  }
+  if (!configured) throw new Error('Cần cấu hình VITE_API_BASE_URL cho môi trường này.')
+
+  let url
+  try {
+    url = new URL(configured, window.location.origin)
+  } catch {
+    throw new Error('VITE_API_BASE_URL không hợp lệ.')
+  }
+  if (!/^https?:$/.test(url.protocol) || url.search || url.hash || url.username || url.password ||
+      (!configured.startsWith('/') && !/^https?:\/\//i.test(configured))) {
+    throw new Error('VITE_API_BASE_URL phải là URL HTTP(S) hoặc đường dẫn bắt đầu bằng /.')
+  }
+  if (local.includes(hostname) && local.includes(url.hostname) &&
+      (url.hostname !== hostname || url.protocol !== protocol)) {
+    throw new Error(`VITE_API_BASE_URL phải dùng cùng giao thức và tên máy với Vue (${protocol}//${hostname}).`)
+  }
+  url.pathname = url.pathname.replace(/\/+$/, '') + '/'
+  return url
+}
+</script>
+
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -10,7 +40,12 @@ const open = ref(false)
 const busy = ref(false)
 const message = ref('')
 const imageFailed = ref(false)
-const base = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/app/controller/'
+let base
+try {
+  base = authBaseUrl()
+} catch (error) {
+  message.value = error.message
+}
 const avatar = computed(() => {
   if (!account.value?.avatar || imageFailed.value) return null
   return new URL('../../web/avatar/' + encodeURIComponent(account.value.avatar), base).href
@@ -64,7 +99,7 @@ function closeOutside(event) {
 
 onMounted(() => {
   document.addEventListener('click', closeOutside)
-  loadSession()
+  if (base) loadSession()
 })
 onUnmounted(() => document.removeEventListener('click', closeOutside))
 </script>
@@ -82,7 +117,7 @@ onUnmounted(() => document.removeEventListener('click', closeOutside))
           {{ account.name }} ▾
         </button>
         <section v-if="open">
-          <small>Đăng nhập lúc: {{ account.login_at.slice(0, 16) }}</small>
+          <small>Đăng nhập lúc: {{ account.login_at }}</small>
           <RouterLink v-if="account.role === 'user'" to="/user/profile">My Profile</RouterLink>
           <button :disabled="busy" @click="logout">Logout</button>
         </section>

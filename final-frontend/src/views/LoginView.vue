@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { authBaseUrl } from '../components/Header.vue'
 
 const router = useRouter()
 const login = ref('')
@@ -8,10 +9,15 @@ const password = ref('')
 const errors = ref({})
 const message = ref('')
 const loading = ref(false)
-const base = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/app/controller/'
+let base
+try {
+  base = authBaseUrl()
+} catch (error) {
+  message.value = error.message
+}
 
 async function submit() {
-  if (loading.value) return
+  if (!base || loading.value) return
   loading.value = true
   message.value = ''
   errors.value = {}
@@ -54,7 +60,7 @@ async function submit() {
     </label>
     <footer>
       <RouterLink to="/forgot-password">Quên mật khẩu</RouterLink>
-      <button :disabled="loading">{{ loading ? 'Đang đăng nhập…' : 'Đăng nhập' }}</button>
+      <button :disabled="!base || loading">{{ loading ? 'Đang đăng nhập…' : 'Đăng nhập' }}</button>
     </footer>
   </form>
 </template>

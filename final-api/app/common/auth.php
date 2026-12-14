@@ -51,7 +51,7 @@ function begin_login(string $role, array $row): array
     }
     $_SESSION = [
         $role => $account,
-        'login_at' => date('Y-m-d H:i:s'),
+        'login_at' => date('Y-m-d H:i'),
         'csrf_token' => $token,
     ];
     return $account;
@@ -64,7 +64,7 @@ function session_data(array $account): array
         'id' => $account['id'],
         'name' => $account['login_id'] ?? $account['name'],
         'avatar' => $account['avatar'] ?? null,
-        'login_at' => $_SESSION['login_at'],
+        'login_at' => substr($_SESSION['login_at'], 0, 16),
         'csrf_token' => $_SESSION['csrf_token'],
     ];
 }
