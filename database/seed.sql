@@ -12,6 +12,7 @@ TRUNCATE TABLE admins;
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- Demo-only WEB-009 login: admin_demo / LibraryDemo123! (never use in production).
+-- Demo-only WEB-009 login: reader6@example.test / ReaderDemo123! (never use in production).
 INSERT INTO admins (id, login_id, password, actived_flag) VALUES
     (1, 'admin_demo', '$2y$10$Nz3WQOUPFHBpjFnL1X3mZ.Dp9bHZwjQVnpMT4pI3UccwNcUIOzRai', 1),
     (2, 'admin_backup', '$2y$10$XDFGISuGdRkAtPZEPv5M4ucZ05Gn7MPM0hrPRe6bgm4c.GAAO8rv.', 1),
@@ -50,7 +51,7 @@ VALUES
      '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
      DATE_ADD(NOW(), INTERVAL 24 HOUR), 0, NULL, NOW()),
     (6, 2, 'Demo Available Reader One', 'SDEMO0001', '', 'Active synthetic reader with no overdue loans.',
-     'reader6@example.test', '$2y$10$XDFGISuGdRkAtPZEPv5M4ucZ05Gn7MPM0hrPRe6bgm4c.GAAO8rv.', 1,
+     'reader6@example.test', '$2y$10$MR6nqkDB5GRKksDQkJ1upOd0CYZZVxhk6jQONJC4h/bAIhQX9GqVC', 1,
      '', NULL, 0, NULL, NOW()),
     (7, 2, 'Demo Available Reader Two', 'SDEMO0002', '', 'Active synthetic reader for concurrent lending tests.',
      'reader7@example.test', '$2y$10$XDFGISuGdRkAtPZEPv5M4ucZ05Gn7MPM0hrPRe6bgm4c.GAAO8rv.', 1,
@@ -75,8 +76,8 @@ VALUES
     -- Four non-overlapping overdue bands: 1-3, 4-7, 8-14 and over 14 days.
     (1, 1, 1, DATE_SUB(CURDATE(), INTERVAL 35 DAY), DATE_SUB(CURDATE(), INTERVAL 21 DAY), NULL,
      0, 1, NULL, 'Synthetic overdue over 14 days; student loan is 14 days.'),
-    (2, 2, 2, DATE_SUB(CURDATE(), INTERVAL 35 DAY), DATE_SUB(CURDATE(), INTERVAL 21 DAY), NULL,
-     0, 1, NULL, 'Synthetic overdue over 14 days; this predates loan 8.'),
+    (2, 2, 2, DATE_SUB(CURDATE(), INTERVAL 16 DAY), DATE_SUB(CURDATE(), INTERVAL 2 DAY), NULL,
+     0, 1, NULL, 'Synthetic overdue 1-3 days; this was not overdue when loan 8 was made.'),
     (3, 3, 3, DATE_SUB(CURDATE(), INTERVAL 40 DAY), DATE_SUB(CURDATE(), INTERVAL 10 DAY), NULL,
      0, 2, NULL, 'Synthetic overdue band 8-14; teacher loan is 30 days.'),
     (4, 4, 4, DATE_SUB(CURDATE(), INTERVAL 40 DAY), DATE_SUB(CURDATE(), INTERVAL 26 DAY), NULL,
@@ -90,7 +91,7 @@ VALUES
     (7, 7, 3, DATE_SUB(CURDATE(), INTERVAL 10 DAY), DATE_ADD(CURDATE(), INTERVAL 27 DAY), NULL,
      1, 2, NULL, 'Synthetic loan already renewed once.'),
     (8, 8, 2, DATE_SUB(CURDATE(), INTERVAL 3 DAY), DATE_ADD(CURDATE(), INTERVAL 11 DAY), NULL,
-     0, 1, NULL, 'Synthetic loan made while this reader had overdue loan 2; one copy remains available.'),
+     0, 1, NULL, 'Synthetic valid loan while loan 2 was not yet overdue; one copy remains available.'),
     (9, 5, 3, DATE_SUB(CURDATE(), INTERVAL 32 DAY), DATE_SUB(CURDATE(), INTERVAL 2 DAY), NULL,
      0, 1, NULL, 'Synthetic overdue band 1-3; teacher loan is 30 days.'),
     (10, 6, 1, DATE_SUB(CURDATE(), INTERVAL 21 DAY), DATE_SUB(CURDATE(), INTERVAL 7 DAY), NULL,
