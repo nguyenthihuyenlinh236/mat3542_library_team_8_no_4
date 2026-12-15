@@ -79,8 +79,8 @@ jobs:
           MYSQL_PWD: ci-root-password
         run: |
           set -euo pipefail
-          mysql --protocol=tcp --host="$DB_HOST" --port="$DB_PORT" --user=root "$DB_NAME" < database/schema.sql
-          mysql --protocol=tcp --host="$DB_HOST" --port="$DB_PORT" --user=root "$DB_NAME" < database/seed.sql
+          mysql --init-command="SET time_zone = '$DB_TIMEZONE'" --protocol=tcp --host="$DB_HOST" --port="$DB_PORT" --user=root "$DB_NAME" < database/schema.sql
+          mysql --init-command="SET time_zone = '$DB_TIMEZONE'" --protocol=tcp --host="$DB_HOST" --port="$DB_PORT" --user=root "$DB_NAME" < database/seed.sql
           mysql --protocol=tcp --host="$DB_HOST" --port="$DB_PORT" --user=root --execute="CREATE USER 'web_library_ci_app'@'%' IDENTIFIED BY 'ci-only-app-password'; GRANT SELECT ON \`$DB_NAME\`.* TO 'web_library_ci_app'@'%';"
 
       - name: Smoke test PHP and seeded MySQL
