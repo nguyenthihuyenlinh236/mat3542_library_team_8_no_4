@@ -8,7 +8,8 @@
 - AI-assisted development: trong phạm vi giảng viên cho phép và Issue READY thuộc ownership/GO đã cấp, Codex có thể trực tiếp viết/sửa code, debug, chạy test; commit/push nhánh riêng và tạo PR khi prompt cấp quyền cụ thể. Không bắt buộc sinh viên tự gõ từng dòng. Thành viên chịu trách nhiệm đọc diff, hiểu, kiểm thử/xác minh, giải thích và bảo vệ phần code; khai báo AI trung thực theo yêu cầu. Không vượt quy định môn học; nếu một thao tác chưa được phép thì không thực hiện.
 
 ## Làm việc nhóm
-- A: nguyenthihuyenlinh236; B: LangXiTrum2005; C: ducnt05. A review C, C review B, B review A.
+- Linh (nhóm trưởng): `nguyenthihuyenlinh236`; Chung: `LangXiTrum2005`; Đức: `ducnt05`. Chung review Linh, Đức review Chung, Linh review Đức.
+- Khi trao đổi, viết prompt, báo cáo, Issue, PR hoặc review, AI và thành viên gọi trực tiếp tên Linh, Chung, Đức; không gọi riêng A/B/C. Chỉ đối chiếu ký hiệu A = Linh, B = Chung, C = Đức khi đọc phân công gốc của giảng viên hoặc lịch sử. Không thay đổi ownership hay reviewer.
 - `dev` tích hợp, `main` release. Làm trên nhánh riêng từ dev, PR về dev, không direct/force push. Không tự merge, approve, đóng Issue hay đổi owner/status ngoài quyền cấp.
 - Đặt tên nhánh riêng theo `<loại>/WEB-<mã>-<mô-tả>`, ví dụ `feature/WEB-009-auth`, `chore/WEB-002-git-governance`. Mỗi PR nêu Issue liên quan (không dùng từ khóa tự đóng), phạm vi, checkpoint được phép, kết quả kiểm tra thật và blocker theo `.github/pull_request_template.md`. Có thể mở draft PR để bàn giao phần còn blocker; draft không phải đã nghiệm thu.
 - Trước merge, `main`/`dev` phải có ruleset Active yêu cầu PR, ít nhất 1 approval, hủy approval cũ khi push thêm, approval cho lần push cuối và giải quyết hết review threads; chặn xóa nhánh và force push. Reviewer theo vòng A → C → B → A (A review C, C review B, B review A); người làm không tự approve/merge. Quy tắc áp dụng cả PR release từ `dev` sang `main`; không thử protection bằng push trực tiếp.
