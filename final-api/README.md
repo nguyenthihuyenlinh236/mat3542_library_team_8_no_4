@@ -42,3 +42,32 @@ php -c ..\runtime\php.ini -S 127.0.0.1:8000 -t .
 The PHP built-in server is for local development only; do not expose it to a
 public network. The Vue API base for this local setup is
 `http://127.0.0.1:8000/app/controller/`.
+
+## Categories — WEB-016
+
+`app/controller/categories.php` uses the shared Auth helper from WEB-009:
+every request requires `require_admin()`, and deletion also requires
+`require_csrf()`. Until that dependency is integrated, the endpoint fails
+closed; do not remove the auth requirement to test or demonstrate the page.
+
+- `GET categories.php?q=...&page=1&per_page=10`: code/name substring search,
+  literal `%`/`_`, descending ID, `data.items` with
+  `id,code,name,sort_order,book_count` and the starter `data.pagination`.
+  Default page size is 10, allowed values are 10 and 20.
+- `POST categories.php?action=delete` with JSON `{ "id": 123 }`: 200 when
+  deleted, 404 if missing, 409 with “Thể loại đang có sách, không thể xóa.”
+  if the books FK restricts deletion. The database enforces the check
+  atomically, including concurrent book creation.
+- Creation/detail/update are not implemented by WEB-016.
+
+Model integration checks use a disposable MySQL database with the six-table
+schema already imported. Set `WEB016_TEST_DSN`, `WEB016_TEST_USER`, and
+`WEB016_TEST_PASSWORD` outside source, then run:
+
+```sh
+php -c runtime/php.ini final-api/tests/categories.php
+```
+
+Run from the repository root. The test adds its own fixtures in a transaction
+and rolls them back; it does not import/drop a schema or prove protected
+HTTP/UI integration. Never point it at a database used by the team.
