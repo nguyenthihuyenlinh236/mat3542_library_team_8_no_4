@@ -57,6 +57,28 @@ class CategoryModel
         return $statement->rowCount() > 0 ? 'deleted' : 'missing';
     }
 
+    public function duplicateFields(string $code, string $name): array
+    {
+        $statement = $this->db->prepare(
+            'SELECT EXISTS(SELECT 1 FROM categories WHERE code = :code) AS code_taken, '
+            . 'EXISTS(SELECT 1 FROM categories WHERE name = :name) AS name_taken'
+        );
+        $statement->execute(['code' => $code, 'name' => $name]);
+        $row = $statement->fetch(PDO::FETCH_ASSOC);
+        return ['code' => (bool) $row['code_taken'], 'name' => (bool) $row['name_taken']];
+    }
+
+    public function create(array $values): int
+    {
+        // UNIQUE constraints are the final authority when another writer saves
+        // after the validation request. Let the controller map duplicate errors.
+        $statement = $this->db->prepare(
+            'INSERT INTO categories (code, name, sort_order) VALUES (:code, :name, :sort_order)'
+        );
+        $statement->execute($values);
+        return (int) $this->db->lastInsertId();
+    }
+
     private function normalize(array $row): array
     {
         $row['id'] = (int) $row['id'];

@@ -24,6 +24,7 @@ export default createRouter({
       component: AdminLayout,
       children: [
         { path: '', name: 'admin-categories', component: () => import('../views/CategoryListView.vue') },
+        { path: 'new', name: 'admin-category-create', component: () => import('../views/CategoryCreateView.vue') },
       ],
     },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFound },

@@ -46,7 +46,7 @@ public network. The Vue API base for this local setup is
 ## Categories — WEB-016
 
 `app/controller/categories.php` uses the shared Auth helper from WEB-009:
-every request requires `require_admin()`, and deletion also requires
+every request requires `require_admin()`, and POST requests also require
 `require_csrf()`. Until that dependency is integrated, the endpoint fails
 closed; do not remove the auth requirement to test or demonstrate the page.
 
@@ -58,7 +58,7 @@ closed; do not remove the auth requirement to test or demonstrate the page.
   deleted, 404 if missing, 409 with “Thể loại đang có sách, không thể xóa.”
   if the books FK restricts deletion. The database enforces the check
   atomically, including concurrent book creation.
-- Creation/detail/update are not implemented by WEB-016.
+- Detail/update are not implemented. Creation is provided by WEB-017 below.
 
 Model integration checks use a disposable MySQL database with the six-table
 schema already imported. Set `WEB016_TEST_DSN`, `WEB016_TEST_USER`, and
@@ -71,3 +71,31 @@ php -c runtime/php.ini final-api/tests/categories.php
 Run from the repository root. The test adds its own fixtures in a transaction
 and rolls them back; it does not import/drop a schema or prove protected
 HTTP/UI integration. Never point it at a database used by the team.
+
+## Create category — WEB-017
+
+- `POST categories.php?action=validate`, JSON `{code,name,sort_order}`:
+  validates and checks code/name uniqueness, returning 200 with normalized
+  fields in `data` without inserting a row.
+- `POST categories.php?action=create`, same JSON: repeats validation and
+  uniqueness checks, inserts once and returns 201 with `data.id` and the
+  normalized fields. There is no automatic write retry.
+- Field errors return 422. A duplicate that wins the race after the final
+  precheck is caught by MySQL UNIQUE and returned as 409 with the relevant
+  `errors.code` or `errors.name`. Other database errors are not swallowed.
+- `category_validation.php` exposes `validate_category_fields(array)` for
+  reuse by the future edit form: uppercase ASCII letters/digits, max 10;
+  name max 50 Unicode characters; integer order 0–999. It returns normalized
+  fields or throws an ApiException with field errors; it never writes.
+  Edit-specific ID exclusion/update are not implemented in WEB-017.
+
+For independent validation/create model checks on a disposable schema, set
+`WEB017_TEST_DSN`, `WEB017_TEST_USER`, `WEB017_TEST_PASSWORD` outside source:
+
+```sh
+php -c runtime/php.ini final-api/tests/category_create.php
+```
+
+These transaction/rollback tests do not prove Admin/CSRF or protected HTTP/UI.
+The branch inherits the explicit WEB-016/PR #47 checkpoint; it is not evidence
+that #47 or Auth #40 has been merged into dev.
