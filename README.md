@@ -18,7 +18,7 @@ Từ root repo, dùng một subshell để chọn runtime đã cài, không đ�
 )
 ```
 
-`dev` hiện chưa có npm manifest/lockfile (#6), PHP foundation (#5) hoặc schema/seed (#4). Chưa chạy `npm ci`/build hoặc luồng Vue → PHP → DB của ứng dụng; không tạo file giả để đủ checklist. Hướng dẫn chạy sau tích hợp và smoke DB độc lập nằm trong tài liệu runtime.
+Nhánh `dev` hiện đã có schema/seed (#4), PHP foundation (#5) và Vue foundation (#6). Điều này chưa đồng nghĩa các luồng nghiệp vụ đã nghiệm thu end-to-end. Workflow CI ở [.github/workflows/ci.yml](.github/workflows/ci.yml) chạy PHP lint, Node 26 `npm ci`/test/build, rồi nạp schema và seed vào MySQL 8.4 dùng riêng cho job và chạy smoke test chỉ đọc. Xem [hướng dẫn runtime và CI](docs/RUNTIME.md).
 
 ## Phiên bản và xác minh thực tế — môi trường Codex
 
@@ -38,8 +38,8 @@ Các lệnh nghiệm thu runtime: `php -v`, `php -m`, kiểm tra extension/timez
 
 ## Phần còn phải xác minh
 
-- A `nguyenthihuyenlinh236`, B `LangXiTrum2005`, C `ducnt05`: **chưa có xác nhận runtime trên máy từng người**. Mỗi người chạy checklist trong hướng dẫn, cung cấp phiên bản/kết quả thật hoặc blocker, không gửi mật khẩu/log chứa secret.
-- Chờ #4/#5/#6 để kiểm tra DB seed/config thật, `npm ci`/Vue/build và luồng tích hợp; CI thuộc #8, chưa có bằng chứng CI cho #3.
-- C review phần B; leader cấp phép merge, kiểm chứng sau merge trước DONE. Không tự merge/approve/đóng issue/đổi project status.
+- Linh, Chung và Đức: **chưa có xác nhận runtime trên máy từng người**. Mỗi người chạy checklist trong hướng dẫn, cung cấp phiên bản/kết quả thật hoặc blocker, không gửi mật khẩu/log chứa secret.
+- CI #8 được thiết lập trong workflow; kết quả GitHub Actions chỉ được xem là đạt sau khi workflow thực sự chạy. Workflow xanh không thay nghiệm thu nghiệp vụ Vue → PHP → MySQL.
+- Đức review phần của Chung; Linh cấp phép merge, kiểm chứng sau merge trước DONE. Không tự merge/approve/đóng issue/đổi project status.
 
 Không commit secret, dữ liệu DB, binaries, toolchain hoặc log.
