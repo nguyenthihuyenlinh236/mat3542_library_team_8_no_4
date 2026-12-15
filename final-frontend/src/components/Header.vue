@@ -1,36 +1,7 @@
-<script>
-// Dùng chung tạm thời cho đến khi có API client của WEB-006.
-export function authBaseUrl() {
-  const local = ['localhost', '127.0.0.1']
-  const { hostname, protocol } = window.location
-  const configured = import.meta.env.VITE_API_BASE_URL?.trim()
-  if (!configured && local.includes(hostname)) {
-    return new URL(`${protocol}//${hostname}:8000/app/controller/`)
-  }
-  if (!configured) throw new Error('Cần cấu hình VITE_API_BASE_URL cho môi trường này.')
-
-  let url
-  try {
-    url = new URL(configured, window.location.origin)
-  } catch {
-    throw new Error('VITE_API_BASE_URL không hợp lệ.')
-  }
-  if (!/^https?:$/.test(url.protocol) || url.search || url.hash || url.username || url.password ||
-      (!configured.startsWith('/') && !/^https?:\/\//i.test(configured))) {
-    throw new Error('VITE_API_BASE_URL phải là URL HTTP(S) hoặc đường dẫn bắt đầu bằng /.')
-  }
-  if (local.includes(hostname) && local.includes(url.hostname) &&
-      (url.hostname !== hostname || url.protocol !== protocol)) {
-    throw new Error(`VITE_API_BASE_URL phải dùng cùng giao thức và tên máy với Vue (${protocol}//${hostname}).`)
-  }
-  url.pathname = url.pathname.replace(/\/+$/, '') + '/'
-  return url
-}
-</script>
-
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { api, ApiError, resolveApiBase } from '../services/api.js'
 
 const props = defineProps({ requiredRole: { type: String, required: true } })
 const router = useRouter()
@@ -42,7 +13,7 @@ const message = ref('')
 const imageFailed = ref(false)
 let base
 try {
-  base = authBaseUrl()
+  base = resolveApiBase(import.meta.env.VITE_API_BASE_URL, window.location)
 } catch (error) {
   message.value = error.message
 }
@@ -51,43 +22,46 @@ const avatar = computed(() => {
   return new URL('../../web/avatar/' + encodeURIComponent(account.value.avatar), base).href
 })
 
+function handleError(error) {
+  if (error instanceof ApiError) {
+    // main.js xử lý 401. Lỗi CSRF giữ nguyên trang và thông báo của server.
+    if (error.status === 401) return
+    if (error.kind === 'forbidden') {
+      account.value = null
+      return router.replace('/login')
+    }
+    message.value = error.message
+  } else {
+    message.value = 'Không thể xử lý phiên. Vui lòng tải lại trang.'
+  }
+}
+
+const sessionRequest = new AbortController()
+
 async function loadSession() {
+  const { signal } = sessionRequest
   try {
-    const response = await fetch(new URL('auth.php?action=session', base), { credentials: 'include' })
-    const result = await response.json()
-    if (response.status === 401 || response.status === 403 ||
-        (result.success && result.data.role !== props.requiredRole)) {
-      await router.replace('/login')
-      return
+    const { data } = await api.request('auth.php?action=session', { signal })
+    if (signal.aborted) return
+    if (data?.role === 'guest' || data?.role !== props.requiredRole) {
+      return router.replace('/login')
     }
-    if (!response.ok || !result.success) {
-      message.value = result.message
-      return
-    }
-    account.value = result.data
-  } catch {
-    message.value = 'Không thể kiểm tra phiên. Vui lòng tải lại trang.'
+    account.value = data
+  } catch (error) {
+    if (!signal.aborted) handleError(error)
   }
 }
 
 async function logout() {
   if (busy.value) return
   busy.value = true
+  message.value = ''
   try {
-    const response = await fetch(new URL('auth.php?action=logout', base), {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'X-CSRF-Token': account.value.csrf_token },
-    })
-    const result = await response.json()
-    if (response.status === 401 || (response.ok && result.success)) {
-      account.value = null
-      await router.replace('/login')
-    } else {
-      message.value = result.message
-    }
-  } catch {
-    message.value = 'Không thể đăng xuất. Vui lòng thử lại.'
+    await api.request('auth.php?action=logout', { method: 'POST' })
+    account.value = null
+    await router.replace('/login')
+  } catch (error) {
+    handleError(error)
   } finally {
     busy.value = false
   }
@@ -101,7 +75,10 @@ onMounted(() => {
   document.addEventListener('click', closeOutside)
   if (base) loadSession()
 })
-onUnmounted(() => document.removeEventListener('click', closeOutside))
+onUnmounted(() => {
+  sessionRequest.abort()
+  document.removeEventListener('click', closeOutside)
+})
 </script>
 
 <template>

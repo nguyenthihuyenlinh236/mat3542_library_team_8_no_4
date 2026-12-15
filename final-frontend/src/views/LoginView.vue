@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { authBaseUrl } from '../components/Header.vue'
+import { api, ApiError, resolveApiBase } from '../services/api.js'
 
 const router = useRouter()
 const login = ref('')
@@ -11,7 +11,7 @@ const message = ref('')
 const loading = ref(false)
 let base
 try {
-  base = authBaseUrl()
+  base = resolveApiBase(import.meta.env.VITE_API_BASE_URL, window.location)
 } catch (error) {
   message.value = error.message
 }
@@ -22,24 +22,21 @@ async function submit() {
   message.value = ''
   errors.value = {}
   try {
-    const response = await fetch(new URL('auth.php?action=login', base), {
+    const { data } = await api.request('auth.php?action=login', {
       method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ login: login.value, password: password.value }),
+      body: { login: login.value, password: password.value },
     })
-    const result = await response.json()
-    if (!response.ok || !result.success) {
-      errors.value = result.errors || {}
-      message.value = result.message
-      return
-    }
     password.value = ''
-    if (result.data.role === 'admin') await router.replace('/admin')
-    else if (result.data.role === 'user') await router.replace('/user')
+    if (data?.role === 'admin') await router.replace('/admin')
+    else if (data?.role === 'user') await router.replace('/user')
     else message.value = 'Không xác định được quyền đăng nhập.'
-  } catch {
-    message.value = 'Không thể hoàn tất đăng nhập. Vui lòng thử lại.'
+  } catch (error) {
+    if (error instanceof ApiError) {
+      errors.value = error.errors
+      message.value = error.message
+    } else {
+      message.value = 'Không thể hoàn tất đăng nhập. Vui lòng thử lại.'
+    }
   } finally {
     loading.value = false
   }
