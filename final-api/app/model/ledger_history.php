@@ -49,7 +49,13 @@ function history_search_text(array $query, string $field): string
     return trim($value);
 }
 
-function history_book_summary(PDO $pdo, string $bookQuery, string $from, string $to): array
+function history_book_summary(
+    PDO $pdo,
+    string $bookQuery,
+    string $userQuery,
+    string $from,
+    string $to
+): array
 {
     $sql = "
         SELECT b.id, b.name, c.name AS category_name,
@@ -64,8 +70,20 @@ function history_book_summary(PDO $pdo, string $bookQuery, string $from, string 
         WHERE bt.borrowed_date BETWEEN :from_date AND :to_date";
     $params = ['from_date' => $from, 'to_date' => $to];
     if ($bookQuery !== '') {
-        $sql .= " AND (b.name LIKE :book_q ESCAPE '!' OR b.isbn LIKE :book_q ESCAPE '!')";
-        $params['book_q'] = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $bookQuery) . '%';
+        $pattern = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $bookQuery) . '%';
+        $sql .= " AND (b.name LIKE :book_name_q ESCAPE '!' OR b.isbn LIKE :book_isbn_q ESCAPE '!')";
+        $params['book_name_q'] = $pattern;
+        $params['book_isbn_q'] = $pattern;
+    }
+    if ($userQuery !== '') {
+        $pattern = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $userQuery) . '%';
+        $sql .= " AND EXISTS (
+            SELECT 1 FROM users u
+            WHERE u.id = bt.user_id
+              AND (u.user_code LIKE :user_code_q ESCAPE '!' OR u.name LIKE :user_name_q ESCAPE '!')
+        )";
+        $params['user_code_q'] = $pattern;
+        $params['user_name_q'] = $pattern;
     }
     $sql .= " GROUP BY b.id, b.name, c.name
               ORDER BY loan_count DESC, b.id ASC";
@@ -82,7 +100,13 @@ function history_book_summary(PDO $pdo, string $bookQuery, string $from, string 
     return $rows;
 }
 
-function history_user_summary(PDO $pdo, string $userQuery, string $from, string $to): array
+function history_user_summary(
+    PDO $pdo,
+    string $bookQuery,
+    string $userQuery,
+    string $from,
+    string $to
+): array
 {
     $sql = "
         SELECT u.id, u.user_code, u.name, u.type,
@@ -96,8 +120,20 @@ function history_user_summary(PDO $pdo, string $userQuery, string $from, string 
         WHERE bt.borrowed_date BETWEEN :from_date AND :to_date";
     $params = ['from_date' => $from, 'to_date' => $to];
     if ($userQuery !== '') {
-        $sql .= " AND (u.user_code LIKE :user_q ESCAPE '!' OR u.name LIKE :user_q ESCAPE '!')";
-        $params['user_q'] = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $userQuery) . '%';
+        $pattern = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $userQuery) . '%';
+        $sql .= " AND (u.user_code LIKE :user_code_q ESCAPE '!' OR u.name LIKE :user_name_q ESCAPE '!')";
+        $params['user_code_q'] = $pattern;
+        $params['user_name_q'] = $pattern;
+    }
+    if ($bookQuery !== '') {
+        $pattern = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $bookQuery) . '%';
+        $sql .= " AND EXISTS (
+            SELECT 1 FROM books b
+            WHERE b.id = bt.book_id
+              AND (b.name LIKE :book_name_q ESCAPE '!' OR b.isbn LIKE :book_isbn_q ESCAPE '!')
+        )";
+        $params['book_name_q'] = $pattern;
+        $params['book_isbn_q'] = $pattern;
     }
     $sql .= " GROUP BY u.id, u.user_code, u.name, u.type
               ORDER BY loan_count DESC, u.id ASC";
@@ -117,13 +153,25 @@ function history_user_summary(PDO $pdo, string $userQuery, string $from, string 
 
 function history_detail(PDO $pdo, array $query, string $from, string $to): array
 {
-    $bookId = filter_var($query['book_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-    $userId = filter_var($query['user_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-    if ($bookId === false && $userId === false) {
+    $hasBookId = array_key_exists('book_id', $query) && $query['book_id'] !== '';
+    $hasUserId = array_key_exists('user_id', $query) && $query['user_id'] !== '';
+    if (!$hasBookId && !$hasUserId) {
         throw new ApiException(422, 'Detail identifier is required.', ['detail' => 'Provide book_id or user_id.']);
     }
-    if ($bookId !== false && $userId !== false) {
+    if ($hasBookId && $hasUserId) {
         throw new ApiException(422, 'Use only one detail identifier.', ['detail' => 'Provide book_id or user_id, not both.']);
+    }
+    $bookId = $hasBookId
+        ? filter_var($query['book_id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
+        : false;
+    $userId = $hasUserId
+        ? filter_var($query['user_id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
+        : false;
+    if ($hasBookId && $bookId === false) {
+        throw new ApiException(422, 'Invalid detail identifier.', ['book_id' => 'Must be a positive integer.']);
+    }
+    if ($hasUserId && $userId === false) {
+        throw new ApiException(422, 'Invalid detail identifier.', ['user_id' => 'Must be a positive integer.']);
     }
 
     $sql = "
@@ -135,12 +183,27 @@ function history_detail(PDO $pdo, array $query, string $from, string $to): array
         INNER JOIN users u ON u.id = bt.user_id
         WHERE bt.borrowed_date BETWEEN :from_date AND :to_date";
     $params = ['from_date' => $from, 'to_date' => $to];
-    if ($bookId !== false) {
+    if ($hasBookId) {
         $sql .= ' AND bt.book_id = :entity_id';
     } else {
         $sql .= ' AND bt.user_id = :entity_id';
     }
-    $params['entity_id'] = $bookId !== false ? $bookId : $userId;
+    $params['entity_id'] = $hasBookId ? $bookId : $userId;
+
+    $bookQuery = history_search_text($query, 'book_q');
+    $userQuery = history_search_text($query, 'user_q');
+    if ($bookQuery !== '') {
+        $pattern = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $bookQuery) . '%';
+        $sql .= " AND (b.name LIKE :book_name_q ESCAPE '!' OR b.isbn LIKE :book_isbn_q ESCAPE '!')";
+        $params['book_name_q'] = $pattern;
+        $params['book_isbn_q'] = $pattern;
+    }
+    if ($userQuery !== '') {
+        $pattern = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $userQuery) . '%';
+        $sql .= " AND (u.user_code LIKE :user_code_q ESCAPE '!' OR u.name LIKE :user_name_q ESCAPE '!')";
+        $params['user_code_q'] = $pattern;
+        $params['user_name_q'] = $pattern;
+    }
     $sql .= ' ORDER BY bt.borrowed_date DESC, bt.id DESC';
     $statement = $pdo->prepare($sql);
     $statement->execute($params);

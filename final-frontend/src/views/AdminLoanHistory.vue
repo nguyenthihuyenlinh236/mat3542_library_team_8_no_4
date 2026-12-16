@@ -120,6 +120,8 @@ const detailOpen = ref(false)
 const detailTitle = ref('')
 const detailItems = ref([])
 const detailError = ref('')
+let summaryRequestId = 0
+let detailRequestId = 0
 
 function queryParams(extra = {}) {
   return new URLSearchParams({
@@ -134,19 +136,29 @@ async function loadSummary() {
     error.value = 'Từ ngày không được lớn hơn đến ngày.'
     return
   }
+  const requestId = ++summaryRequestId
+  ++detailRequestId
+  closeDetail()
   loading.value = true
   error.value = ''
   try {
     const result = await api.request(`ledger_history.php?${queryParams()}`)
-    items.value = result.data.items
+    if (requestId === summaryRequestId) {
+      items.value = result.data.items
+    }
   } catch (cause) {
-    error.value = cause.message
+    if (requestId === summaryRequestId) {
+      error.value = cause.message
+    }
   } finally {
-    loading.value = false
+    if (requestId === summaryRequestId) {
+      loading.value = false
+    }
   }
 }
 
 async function openDetail(type, item) {
+  const requestId = ++detailRequestId
   detailOpen.value = true
   detailTitle.value = type === 'book' ? item.name : `${item.user_code || '-'} - ${item.name}`
   detailItems.value = []
@@ -154,9 +166,13 @@ async function openDetail(type, item) {
   try {
     const extra = type === 'book' ? { book_id: item.id } : { user_id: item.id }
     const result = await api.request(`ledger_history.php?${queryParams(extra)}`)
-    detailItems.value = result.data.items
+    if (requestId === detailRequestId) {
+      detailItems.value = result.data.items
+    }
   } catch (cause) {
-    detailError.value = cause.message
+    if (requestId === detailRequestId) {
+      detailError.value = cause.message
+    }
   }
 }
 

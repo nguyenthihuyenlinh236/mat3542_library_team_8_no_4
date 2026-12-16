@@ -19,21 +19,21 @@ try {
     $today = (new DateTimeImmutable('today'))->format('Y-m-d');
     $from = (new DateTimeImmutable('today'))->modify('-12 months')->format('Y-m-d');
 
-    $books = history_book_summary($pdo, '', $from, $today);
+    $books = history_book_summary($pdo, '', '', $from, $today);
     test_assert(count($books) === 8, 'seed should group eight borrowed books');
     test_assert($books[0]['loan_count'] >= $books[count($books) - 1]['loan_count'], 'book summary must sort loan count descending');
 
-    $readers = history_user_summary($pdo, '', $from, $today);
+    $readers = history_user_summary($pdo, '', '', $from, $today);
     test_assert(count($readers) === 4, 'seed should group four readers with history');
 
-    $cleanCode = history_book_summary($pdo, 'Clean Code', $from, $today);
+    $cleanCode = history_book_summary($pdo, 'Clean Code', '', $from, $today);
     test_assert(count($cleanCode) === 1 && $cleanCode[0]['name'] === 'Clean Code Demo', 'book name filter');
-    $isbn = history_book_summary($pdo, '9780132350884', $from, $today);
+    $isbn = history_book_summary($pdo, '9780132350884', '', $from, $today);
     test_assert(count($isbn) === 1, 'book ISBN filter');
 
-    $reader = history_user_summary($pdo, 'S000000001', $from, $today);
+    $reader = history_user_summary($pdo, '', 'S000000001', $from, $today);
     test_assert(count($reader) === 1, 'reader code filter');
-    $teacher = history_user_summary($pdo, 'Demo Teacher', $from, $today);
+    $teacher = history_user_summary($pdo, '', 'Demo Teacher', $from, $today);
     test_assert(count($teacher) >= 1, 'reader name filter');
 
     $details = history_detail($pdo, ['book_id' => '1'], $from, $today);
@@ -43,11 +43,37 @@ try {
     $readerDetails = history_detail($pdo, ['user_id' => '1'], $from, $today);
     test_assert(count($readerDetails) === 3, 'reader detail has returned and open loans');
 
+    $combinedBooks = history_book_summary($pdo, 'Clean Code', 'Demo Reader', $from, $today);
+    test_assert(count($combinedBooks) === 1, 'book and reader filters combine');
+    $combinedReaders = history_user_summary($pdo, 'Clean Code', 'Demo Reader', $from, $today);
+    test_assert(count($combinedReaders) === 1, 'reader and book filters combine');
+    $combinedDetails = history_detail(
+        $pdo,
+        ['book_id' => '1', 'book_q' => 'Clean Code', 'user_q' => 'Demo Reader'],
+        $from,
+        $today
+    );
+    test_assert(count($combinedDetails) === 1, 'detail preserves book and reader filters');
+
     try {
         history_detail($pdo, [], $from, $today);
         test_assert(false, 'missing detail identifier should fail');
     } catch (ApiException $exception) {
         test_assert($exception->status === 422, 'missing detail identifier status');
+    }
+
+    try {
+        history_detail($pdo, ['book_id' => '1', 'user_id' => '1'], $from, $today);
+        test_assert(false, 'both detail identifiers should fail');
+    } catch (ApiException $exception) {
+        test_assert($exception->status === 422, 'both detail identifiers status');
+    }
+
+    try {
+        history_detail($pdo, ['book_id' => 'invalid'], $from, $today);
+        test_assert(false, 'invalid detail identifier should fail');
+    } catch (ApiException $exception) {
+        test_assert($exception->status === 422, 'invalid detail identifier status');
     }
 
     echo "ledger_history: PASS\n";

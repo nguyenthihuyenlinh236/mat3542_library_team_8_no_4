@@ -29,6 +29,7 @@ if ($hasBookDetail || $hasUserDetail) {
     $items = history_detail($pdo, $_GET, $from, $to);
     json_response(true, 'Loan history detail.', [
         'items' => $items,
+        'count' => count($items),
         'borrowed_from' => $from,
         'borrowed_to' => $to,
     ]);
@@ -40,11 +41,12 @@ if (!is_string($groupBy) || !in_array($groupBy, ['book', 'user'], true)) {
 }
 
 $items = $groupBy === 'book'
-    ? history_book_summary($pdo, $bookQuery, $from, $to)
-    : history_user_summary($pdo, $userQuery, $from, $to);
+    ? history_book_summary($pdo, $bookQuery, $userQuery, $from, $to)
+    : history_user_summary($pdo, $bookQuery, $userQuery, $from, $to);
 
 json_response(true, 'Loan history.', [
     'items' => $items,
+    'count' => count($items),
     'group_by' => $groupBy,
     'borrowed_from' => $from,
     'borrowed_to' => $to,
