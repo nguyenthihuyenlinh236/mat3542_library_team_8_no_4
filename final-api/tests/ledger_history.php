@@ -54,6 +54,19 @@ try {
         $today
     );
     test_assert(count($combinedDetails) === 1, 'detail preserves book and reader filters');
+    test_assert(
+        count($combinedDetails) === $combinedBooks[0]['loan_count'],
+        'filtered detail count matches filtered book summary'
+    );
+
+    $boundaryDate = $pdo->query(
+        'SELECT borrowed_date FROM book_transactions WHERE book_id = 1 AND user_id = 1 LIMIT 1'
+    )->fetchColumn();
+    $boundaryBooks = history_book_summary($pdo, 'Clean Code', '', $boundaryDate, $boundaryDate);
+    test_assert(
+        count($boundaryBooks) === 1 && $boundaryBooks[0]['loan_count'] === 1,
+        'date range includes loans on both inclusive boundaries'
+    );
 
     try {
         history_detail($pdo, [], $from, $today);
@@ -74,6 +87,13 @@ try {
         test_assert(false, 'invalid detail identifier should fail');
     } catch (ApiException $exception) {
         test_assert($exception->status === 422, 'invalid detail identifier status');
+    }
+
+    try {
+        history_search_text(['book_q' => "\xFF"], 'book_q');
+        test_assert(false, 'invalid UTF-8 filter should fail');
+    } catch (ApiException $exception) {
+        test_assert($exception->status === 422, 'invalid UTF-8 filter status');
     }
 
     echo "ledger_history: PASS\n";

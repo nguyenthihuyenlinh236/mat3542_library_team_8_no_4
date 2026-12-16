@@ -43,10 +43,14 @@ function history_date_range(array $query): array
 function history_search_text(array $query, string $field): string
 {
     $value = $query[$field] ?? '';
-    if (!is_string($value) || mb_strlen(trim($value), 'UTF-8') > 100) {
-        throw new ApiException(422, 'Invalid filter.', [$field => 'Must not exceed 100 characters.']);
+    if (!is_string($value)) {
+        throw new ApiException(422, 'Invalid filter.', [$field => 'Must be valid UTF-8 and not exceed 100 characters.']);
     }
-    return trim($value);
+    $value = trim($value);
+    if (!mb_check_encoding($value, 'UTF-8') || mb_strlen($value, 'UTF-8') > 100) {
+        throw new ApiException(422, 'Invalid filter.', [$field => 'Must be valid UTF-8 and not exceed 100 characters.']);
+    }
+    return $value;
 }
 
 function history_book_summary(
