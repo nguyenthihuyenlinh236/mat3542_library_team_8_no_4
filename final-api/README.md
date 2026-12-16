@@ -1,44 +1,132 @@
-# PHP API runtime
+# Chạy PHP và MySQL trên máy phát triển
 
-The instructor starter in `docs/final-api/` is kept unchanged. Runtime helpers
-used by the application live under this directory.
+Chạy từ **gốc repository**, sau khi [chọn PHP 8.6 và kiểm tra extension](../docs/RUNTIME.md). Giữ terminal này cho PHP. Vue chạy trong terminal khác.
 
-## Local development
+## 1. Khởi tạo DB thử một lần
 
-PHP reads database and CORS settings from process or web-server environment
-variables. `.env.example` documents the required names; PHP does not load that
-file automatically. Set real values outside the repository and never commit
-credentials.
+**Cảnh báo** — [schema.sql](../database/schema.sql) có DROP và [seed.sql](../database/seed.sql) có TRUNCATE. Chỉ dùng MySQL thử riêng. Không chạy trên DB đang dùng. Dùng tài khoản quản trị để tạo DB và cấp quyền, sau đó thoát.
 
-Use the project-required PHP 8.6.x runtime with `pdo_mysql` and `mbstring`.
-Set `DB_HOST`, `DB_PORT`, `DB_NAME`, and `DB_USER` in the current terminal or
-web-server configuration. Set `DB_PASSWORD` through the local secret manager
-or protected process configuration; do not put a real password in a command,
-`.env.example`, or the repository.
+Với MySQL TCP trên Windows hoặc Ubuntu/WSL, chạy lệnh sau và nhập tên quản trị thay cho TEN_QUAN_TRI. Dùng cổng thực tế nếu khác 3306.
 
-Required database settings: `DB_NAME` and `DB_USER`. Optional settings:
-`DB_HOST` (defaults to `127.0.0.1`), `DB_PORT` (defaults to `3306`),
-`DB_PASSWORD` (defaults to empty), `DB_TIMEZONE` (defaults to `+07:00`), and
-`CORS_ALLOWED_ORIGINS` (defaults to the local Vue origins in `.env.example`).
-Use a dedicated application account with only the permissions the app needs.
-
-After setting these variables in the current terminal or web-server
-configuration, run the development server from this directory:
-
-```powershell
-# Run from the repository root; replace placeholders with local, non-secret values.
-$env:DB_HOST = '127.0.0.1'
-$env:DB_PORT = '3306'
-$env:DB_NAME = '<database name>'
-$env:DB_USER = '<least-privilege application account>'
-$env:DB_TIMEZONE = '+07:00'
-$env:CORS_ALLOWED_ORIGINS = 'http://localhost:5173,http://127.0.0.1:5173'
-# Set DB_PASSWORD separately through protected process or web-server configuration.
-Set-Location final-api
-php -v
-php -c ..\runtime\php.ini -S 127.0.0.1:8000 -t .
+```sh
+mysql --protocol=TCP --host=127.0.0.1 --port=3306 --user=TEN_QUAN_TRI -p --default-character-set=utf8mb4
 ```
 
-The PHP built-in server is for local development only; do not expose it to a
-public network. The Vue API base for this local setup is
-`http://127.0.0.1:8000/app/controller/`.
+Riêng sandbox Unix socket của mục 3 trong RUNTIME, dùng m và s ở mục 4. Sandbox riêng này không mở TCP.
+
+```bash
+LD_LIBRARY_PATH="$m/local-libs/usr/lib/x86_64-linux-gnu" "$m/bin/mysql" --no-defaults --socket="$s/mysql.sock" -u root --default-character-set=utf8mb4
+```
+
+Trong mysql, chạy từng bước. Xác minh đúng server 8.4 thử trước khi tạo DB.
+
+```sql
+SELECT VERSION(), @@hostname, @@port, @@time_zone, @@skip_networking;
+CREATE DATABASE library_t2 CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+```
+
+**Dừng nếu CREATE DATABASE báo lỗi hoặc tên đã tồn tại.** Đổi sang tên mới và thay đồng bộ trong lệnh SQL lẫn DB_NAME. Chỉ tiếp tục khi DATABASE() đúng và SHOW TABLES trống.
+
+```sql
+USE library_t2;
+SELECT DATABASE();
+SHOW TABLES;
+```
+
+Nạp theo thứ tự trong mysql từ gốc repo, dừng ngay khi gặp lỗi.
+
+```sql
+source database/schema.sql
+source database/seed.sql
+SHOW TABLES;
+SELECT (SELECT COUNT(*) FROM admins) AS admins, (SELECT COUNT(*) FROM users) AS users,
+       (SELECT COUNT(*) FROM categories) AS categories, (SELECT COUNT(*) FROM books) AS books,
+       (SELECT COUNT(*) FROM loan_rules) AS rules, (SELECT COUNT(*) FROM book_transactions) AS loans;
+```
+
+Mốc 8891860 có 6 bảng, số dòng tương ứng 3, 7, 6, 8, 2, 10. Chỉ nhập seed một lần trên DB vừa tạo.
+
+## 2. Cấp quyền Auth
+
+Ví dụ TCP local. Với socket, thay **tất cả** `'127.0.0.1'` trong phần cấp quyền bằng `'localhost'`. Tạo tài khoản mới. Nếu trùng tên, dừng và đổi tên đồng bộ với DB_USER. MySQL hiển thị mật khẩu sinh ngẫu nhiên một lần. Lưu kín vào trình quản lý mật khẩu, không chụp màn hình hoặc ghi log.
+
+```sql
+CREATE USER 'library_t2_app'@'127.0.0.1' IDENTIFIED BY RANDOM PASSWORD;
+```
+
+Sau khi tạo thành công, cấp quyền cho đúng DB thử.
+
+```sql
+GRANT SELECT ON library_t2.admins TO 'library_t2_app'@'127.0.0.1';
+GRANT SELECT, UPDATE(last_login) ON library_t2.users TO 'library_t2_app'@'127.0.0.1';
+SHOW GRANTS FOR 'library_t2_app'@'127.0.0.1';
+exit
+```
+
+Không chạy PHP bằng root. Chưa cần quyền ghi bảng khác. Sau khi tích hợp thể loại và lịch sử, đối chiếu truy vấn đã merge để cấp thêm đúng quyền đọc, thêm hoặc xóa cần thiết. Không cấp quyền quản trị hay quyền toàn schema cho ứng dụng.
+
+## 3. Cấu hình môi trường cho tiến trình PHP
+
+[db.php](app/common/db.php) đọc getenv(). [.env.example](.env.example) chỉ mô tả tên biến. PHP không tự nạp file này. Dùng terminal riêng, không bật ghi phiên hoặc shell tracing. Mật khẩu DB khác mật khẩu demo.
+
+**PowerShell trên Windows**
+
+```powershell
+$env:DB_HOST = '127.0.0.1'
+$env:DB_PORT = '3306'
+$env:DB_NAME = 'library_t2'
+$env:DB_USER = 'library_t2_app'
+$env:DB_TIMEZONE = '+07:00'
+$env:CORS_ALLOWED_ORIGINS = 'http://localhost:5173,http://127.0.0.1:5173'
+$secret = Read-Host 'DB password' -AsSecureString
+$env:DB_PASSWORD = [System.Net.NetworkCredential]::new('', $secret).Password
+Remove-Variable secret
+```
+
+**Bash trên Ubuntu/WSL**
+
+```bash
+export DB_HOST=127.0.0.1 DB_PORT=3306 DB_NAME=library_t2 DB_USER=library_t2_app
+export DB_TIMEZONE='+07:00'
+export CORS_ALLOWED_ORIGINS='http://localhost:5173,http://127.0.0.1:5173'
+read -rs -p 'DB password: ' DB_PASSWORD
+echo
+export DB_PASSWORD
+```
+
+Nếu dùng sandbox socket, sau khối Bash đặt `export DB_HOST=localhost`. Thêm `-d "pdo_mysql.default_socket=$s/mysql.sock"` ngay sau `php` trong **cả hai** lệnh kiểm tra PDO và chạy server. Không đổi hostname web vì lựa chọn kết nối DB.
+
+## 4. Xác nhận PDO trước khi mở Vue
+
+Lệnh sau dùng cùng hàm db() với Auth. Chạy trong terminal đã đặt biến, từ gốc repo. Dùng Bash hoặc PowerShell 7.3+ ở chế độ truyền đối số chuẩn.
+
+```sh
+php -r 'require "final-api/app/common/db.php"; print_r(db()->query("SELECT DATABASE(), VERSION(), @@session.time_zone, (SELECT COUNT(*) FROM admins), (SELECT COUNT(*) FROM users)")->fetch());'
+```
+
+Với Windows PowerShell 5.1, chuyển mã qua stdin để giữ dấu nháy.
+
+```powershell
+'<?php require "final-api/app/common/db.php"; print_r(db()->query("SELECT DATABASE(), VERSION(), @@session.time_zone, (SELECT COUNT(*) FROM admins), (SELECT COUNT(*) FROM users)")->fetch());' | php
+```
+
+Kết quả mong đợi là library_t2, MySQL 8.4.x, +07:00, 3 admin và 7 user. Khi đó mới chạy server local.
+
+```sh
+php -S 127.0.0.1:8000 -t final-api
+```
+
+Mở [session guest](http://127.0.0.1:8000/app/controller/auth.php?action=session) trong cửa sổ riêng tư. Mong đợi HTTP 200 và data.role bằng guest. Guest chưa cần truy vấn DB nên vẫn phải kiểm tra PDO riêng. Sau đó [chạy frontend](../README.md). Không mở port PHP ra mạng ngoài.
+
+Dừng bằng Ctrl+C và đóng terminal hoặc xóa DB_PASSWORD bằng `unset DB_PASSWORD` (Bash) hay `Remove-Item Env:DB_PASSWORD` (PowerShell).
+
+## 5. Khoanh vùng lỗi
+
+| Hiện tượng | Kiểm tra |
+|---|---|
+| HTTP 500 | Xem stderr hoặc error_log cục bộ. Chạy lại PDO trong chính terminal PHP. Kiểm tra DB_NAME, DB_USER, DB_PORT hợp lệ, session.save_path ghi được và không dùng wildcard CORS. Không công khai log, DSN, cookie hoặc token. |
+| could not find driver, thiếu mb_strlen | Xem php --ini, php -m và đúng PHP 8.6 CLI. Bật pdo_mysql, mbstring trong ini thực tế. Bỏ cấu hình mẫu ghi đè rồi khởi động lại server. |
+| Access denied (1045) | Đối chiếu tài khoản, host TCP/socket, cổng và mật khẩu DB. Nhập lại bằng prompt kín và khởi động lại PHP. Không chuyển sang root. |
+| PDO đọc được nhưng User login lỗi 500 | Kiểm tra SHOW GRANTS của tài khoản ứng dụng, nhất là UPDATE(last_login). Sai mật khẩu đăng nhập giao diện thường trả 401. |
+| Connection refused hoặc No such file | Kiểm tra dịch vụ, port hoặc socket thật. Trên Unix, localhost có thể chọn socket khác TCP 127.0.0.1. |
+| Quay lại Login hoặc lỗi CORS | Dùng cùng hostname và giao thức cho Vue/API, đúng origin cổng 5173. Để trống VITE_API_BASE_URL hoặc dùng http://127.0.0.1:8000/app/controller/ với Vue trên 127.0.0.1. Khởi động lại Vite sau khi đổi. |
