@@ -81,7 +81,16 @@ jobs:
           set -euo pipefail
           mysql --init-command="SET time_zone = '$DB_TIMEZONE'" --protocol=tcp --host="$DB_HOST" --port="$DB_PORT" --user=root "$DB_NAME" < database/schema.sql
           mysql --init-command="SET time_zone = '$DB_TIMEZONE'" --protocol=tcp --host="$DB_HOST" --port="$DB_PORT" --user=root "$DB_NAME" < database/seed.sql
-          mysql --protocol=tcp --host="$DB_HOST" --port="$DB_PORT" --user=root --execute="CREATE USER 'web_library_ci_app'@'%' IDENTIFIED BY 'ci-only-app-password'; GRANT SELECT ON \`$DB_NAME\`.* TO 'web_library_ci_app'@'%';"
+          mysql --protocol=tcp --host="$DB_HOST" --port="$DB_PORT" --user=root --execute="CREATE USER 'web_library_ci_app'@'%' IDENTIFIED BY 'ci-only-app-password'; GRANT SELECT ON \`$DB_NAME\`.* TO 'web_library_ci_app'@'%'; CREATE USER 'web_library_ci_http'@'%' IDENTIFIED BY 'ci-only-http-password'; GRANT SELECT ON \`$DB_NAME\`.* TO 'web_library_ci_http'@'%'; GRANT UPDATE (last_login) ON \`$DB_NAME\`.users TO 'web_library_ci_http'@'%';"
 
       - name: Smoke test PHP and seeded MySQL
         run: php -c runtime/php.ini scripts/ci/db-smoke.php
+
+      - name: Test loan history model with seeded MySQL
+        run: php -c runtime/php.ini final-api/tests/ledger_history.php
+
+      - name: Test loan history authorization and filters over HTTP
+        env:
+          DB_USER: web_library_ci_http
+          DB_PASSWORD: ci-only-http-password
+        run: php -c runtime/php.ini final-api/tests/ledger_history_http.php

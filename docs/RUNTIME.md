@@ -177,9 +177,9 @@ npm run build
 Pop-Location
 ```
 
-PHP lint và DB smoke được chạy bởi workflow CI ở `../.github/workflows/ci.yml`. Workflow nạp schema/seed vào MySQL 8.4 service riêng của job, rồi dùng tài khoản ứng dụng chỉ có quyền SELECT. Không thay DB service bằng DB cá nhân/production; `schema.sql` và `seed.sql` có lệnh DROP/TRUNCATE.
+PHP lint và kiểm thử DB/API được chạy bởi workflow CI ở `../.github/workflows/ci.yml`. Workflow nạp schema/seed vào MySQL 8.4 service riêng của job; smoke và model test dùng tài khoản chỉ có quyền SELECT. HTTP auth test dùng tài khoản riêng có SELECT và chỉ được UPDATE cột `users.last_login`. Không thay DB service bằng DB cá nhân/production; `schema.sql` và `seed.sql` có lệnh DROP/TRUNCATE.
 
-CI kiểm tra PHP syntax, protocol tests/build Vue, cấu trúc schema, seed tổng hợp và helper PDO/API. Đây không phải nghiệm thu các luồng nghiệp vụ đầy đủ Vue → PHP → MySQL. Check GitHub chỉ được dùng cho branch protection sau khi đã chạy trên PR, xác minh tên check thực tế và được người có quyền cập nhật ruleset.
+CI kiểm tra PHP syntax, protocol tests/build Vue, cấu trúc schema, seed tổng hợp, helper PDO/API, model lịch sử mượn và HTTP auth/filter của lịch sử với dữ liệu tổng hợp. Đây không phải nghiệm thu UI trình duyệt hoặc toàn bộ luồng nghiệp vụ Vue → PHP → MySQL. Check GitHub chỉ được dùng cho branch protection sau khi đã chạy trên PR, xác minh tên check thực tế và được người có quyền cập nhật ruleset.
 
 Có thể chạy ứng dụng cục bộ bằng `php -c runtime/php.ini -S 127.0.0.1:8000 -t final-api` từ root repo sau khi cấu hình DB qua biến môi trường được bảo vệ. Dùng cùng hostname cho frontend/API, không trộn `localhost` và `127.0.0.1` với cookie SameSite=Lax. Không sửa starter trong `docs/final-api/`.
 

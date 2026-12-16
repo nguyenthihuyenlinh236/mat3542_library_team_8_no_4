@@ -18,7 +18,7 @@ Từ root repo, dùng một subshell để chọn runtime đã cài, không đ�
 )
 ```
 
-Nhánh `dev` hiện đã có schema/seed (#4), PHP foundation (#5) và Vue foundation (#6). Điều này chưa đồng nghĩa các luồng nghiệp vụ đã nghiệm thu end-to-end. Workflow CI ở [.github/workflows/ci.yml](.github/workflows/ci.yml) chạy PHP lint, Node 26 `npm ci`/test/build, rồi nạp schema và seed vào MySQL 8.4 dùng riêng cho job và chạy smoke test chỉ đọc. Xem [hướng dẫn runtime và CI](docs/RUNTIME.md).
+Nhánh `dev` hiện đã có schema/seed (#4), PHP foundation (#5) và Vue foundation (#6). Điều này chưa đồng nghĩa các luồng nghiệp vụ đã nghiệm thu end-to-end. Workflow CI ở [.github/workflows/ci.yml](.github/workflows/ci.yml) chạy PHP lint, Node 26 `npm ci`/test/build, rồi nạp schema và seed vào MySQL 8.4 dùng riêng cho job; smoke/model dùng tài khoản chỉ đọc, HTTP auth dùng tài khoản test chỉ được cập nhật `users.last_login`. Xem [hướng dẫn runtime và CI](docs/RUNTIME.md).
 
 ## Phiên bản và xác minh thực tế — môi trường Codex
 

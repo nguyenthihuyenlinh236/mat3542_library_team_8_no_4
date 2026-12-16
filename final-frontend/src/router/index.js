@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import NotFound from '../views/NotFound.vue'
+import AdminLoanHistory from '../views/AdminLoanHistory.vue'
 import AdminLayout from '../components/AdminLayout.vue'
 
 import LoginView from '../views/LoginView.vue'
@@ -19,6 +20,17 @@ export default createRouter({
       children: [
         { path: '', name: 'admin-categories', component: () => import('../views/CategoryListView.vue') },
       ],
+    },
+    { path: '/admin/ledger-history', name: 'admin-loan-history', component: AdminLoanHistory },
+    {
+      path: '/admin/ledger-history/books/:bookId',
+      name: 'admin-loan-history-book-detail',
+      component: AdminLoanHistory,
+    },
+    {
+      path: '/admin/ledger-history/users/:userId',
+      name: 'admin-loan-history-user-detail',
+      component: AdminLoanHistory,
     },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFound },
   ],
