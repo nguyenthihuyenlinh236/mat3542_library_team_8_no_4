@@ -17,19 +17,19 @@ function update(values, field, event) {
       <div class="field">
         <label for="category-code">Mã thể loại</label>
         <p v-if="errors.code" id="category-code-error" class="error">{{ errors.code }}</p>
-        <input id="category-code" name="code" :value="modelValue.code" maxlength="10" :aria-invalid="!!errors.code"
+        <input id="category-code" name="code" :value="modelValue.code" :aria-invalid="!!errors.code"
           :aria-describedby="errors.code ? 'category-code-error' : undefined" @input="update(modelValue, 'code', $event)">
       </div>
       <div class="field">
         <label for="category-name">Tên thể loại</label>
         <p v-if="errors.name" id="category-name-error" class="error">{{ errors.name }}</p>
-        <input id="category-name" name="name" :value="modelValue.name" maxlength="50" :aria-invalid="!!errors.name"
+        <input id="category-name" name="name" :value="modelValue.name" :aria-invalid="!!errors.name"
           :aria-describedby="errors.name ? 'category-name-error' : undefined" @input="update(modelValue, 'name', $event)">
       </div>
       <div class="field">
         <label for="category-order">Thứ tự hiển thị</label>
         <p v-if="errors.sort_order" id="category-order-error" class="error">{{ errors.sort_order }}</p>
-        <input id="category-order" name="sort_order" inputmode="numeric" :value="modelValue.sort_order" :aria-invalid="!!errors.sort_order"
+        <input id="category-order" name="sort_order" type="number" min="0" max="999" step="1" :value="modelValue.sort_order" :aria-invalid="!!errors.sort_order"
           :aria-describedby="errors.sort_order ? 'category-order-error' : undefined" @input="update(modelValue, 'sort_order', $event)">
       </div>
       <button>{{ busy ? 'Đang kiểm tra…' : 'Xác nhận' }}</button>
