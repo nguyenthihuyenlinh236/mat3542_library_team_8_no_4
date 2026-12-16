@@ -167,10 +167,22 @@ Từ root repo, dùng subshell để giữ PATH/PHPRC cũ khi thoát:
 
 Socket smoke chỉ xác minh server/PDO và timezone, không chứng minh schema, quyền app, login hoặc nghiệp vụ đã tích hợp. Với DB được cấp riêng, dùng `mysql -h HOST -P PORT -u USER -p` để nhập mật khẩu kín, không viết `-pPASSWORD`, không paste file secret/DSN vào log hoặc issue.
 
-Baseline `dev` chưa có `final-frontend/package.json`/`package-lock.json`, PHP foundation hoặc schema/seed. Vì vậy **chưa chạy `npm ci`, build, Vue app hay Vue → PHP → DB**. Không lấy các file trong `docs/final-api/` rồi sửa để giả là foundation đã xong.
+Nhánh `dev` hiện có `final-frontend/package.json`/`package-lock.json`, PHP foundation ở `final-api/` và schema/seed ở `database/`. Chạy frontend bằng Node 26 từ root repo:
 
-Sau khi #6 có manifest và lockfile khớp, đọc scripts trước, rồi chạy `cd final-frontend; npm ci; npm ls vue; npm run build` nếu script build được định nghĩa. Dùng script dev thật của #6 để chạy Vue. Sau khi #5 có foundation/config DB, có thể chạy `php -c runtime/php.ini -S 127.0.0.1:8000 -t final-api` từ root repo (chỉ khi layout đã xác nhận). Dùng cùng hostname cho frontend/API, không trộn localhost và 127.0.0.1 với cookie SameSite=Lax. URL/router/API client thuộc #6; #3 không dựng chúng.
+```powershell
+Push-Location final-frontend
+npm ci
+npm test
+npm run build
+Pop-Location
+```
+
+PHP lint và DB smoke được chạy bởi workflow CI ở `../.github/workflows/ci.yml`. Workflow nạp schema/seed vào MySQL 8.4 service riêng của job, rồi dùng tài khoản ứng dụng chỉ có quyền SELECT. Không thay DB service bằng DB cá nhân/production; `schema.sql` và `seed.sql` có lệnh DROP/TRUNCATE.
+
+CI kiểm tra PHP syntax, protocol tests/build Vue, cấu trúc schema, seed tổng hợp và helper PDO/API. Đây không phải nghiệm thu các luồng nghiệp vụ đầy đủ Vue → PHP → MySQL. Check GitHub chỉ được dùng cho branch protection sau khi đã chạy trên PR, xác minh tên check thực tế và được người có quyền cập nhật ruleset.
+
+Có thể chạy ứng dụng cục bộ bằng `php -c runtime/php.ini -S 127.0.0.1:8000 -t final-api` từ root repo sau khi cấu hình DB qua biến môi trường được bảo vệ. Dùng cùng hostname cho frontend/API, không trộn `localhost` và `127.0.0.1` với cookie SameSite=Lax. Không sửa starter trong `docs/final-api/`.
 
 ## 5. Xác nhận từng máy
 
-Bảng phiên bản/kết quả môi trường Codex ở [README](../README.md). A, B và C phải tự chạy mục 4 trên máy mình, ghi OS, phiên bản, extension, kết quả kết nối và blocker; chưa có xác nhận thì ghi **chưa xác minh**, không suy từ Codex sang máy thành viên. Khi chưa có #6, mỗi người vẫn kiểm tra PHP/Node/MySQL độc lập; không tạo lockfile giả. C review #3; chỉ leader có quyền quyết định merge, kiểm chứng sau merge trước DONE.
+Bảng phiên bản/kết quả môi trường Codex ở [README](../README.md). Linh, Chung và Đức phải tự chạy mục 4 trên máy mình, ghi OS, phiên bản, extension, kết quả kết nối và blocker; chưa có xác nhận thì ghi **chưa xác minh**, không suy từ Codex sang máy thành viên. Không tạo lockfile giả. Đức review phần runtime của Chung; chỉ leader có quyền quyết định merge, kiểm chứng sau merge trước DONE.
