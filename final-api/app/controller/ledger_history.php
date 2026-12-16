@@ -3,20 +3,12 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../common/api.php';
 require_once __DIR__ . '/../common/db.php';
+require_once __DIR__ . '/../common/auth.php';
 require_once __DIR__ . '/../model/ledger_history.php';
 
 api_init();
 require_method(['GET']);
-
-if (session_status() !== PHP_SESSION_ACTIVE) {
-    session_start();
-}
-if (!isset($_SESSION['admin']) && isset($_SESSION['user'])) {
-    throw new ApiException(403, 'Admin access required.');
-}
-if (!isset($_SESSION['admin']) || !is_array($_SESSION['admin'])) {
-    throw new ApiException(401, 'Authentication required.');
-}
+require_admin();
 
 [$from, $to] = history_date_range($_GET);
 $bookQuery = history_search_text($_GET, 'book_q');
