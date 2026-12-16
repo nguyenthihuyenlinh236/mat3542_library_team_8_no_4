@@ -19,7 +19,17 @@ export default createRouter({
     authRoute('/login', 'login', 'LoginView'),
     authRoute('/admin', 'admin', 'AdminHome'),
     authRoute('/user', 'user', 'UserHome'),
-    { path: '/admin/history', name: 'admin-loan-history', component: AdminLoanHistory },
+    { path: '/admin/ledger-history', name: 'admin-loan-history', component: AdminLoanHistory },
+    {
+      path: '/admin/ledger-history/books/:bookId',
+      name: 'admin-loan-history-book-detail',
+      component: AdminLoanHistory,
+    },
+    {
+      path: '/admin/ledger-history/users/:userId',
+      name: 'admin-loan-history-user-detail',
+      component: AdminLoanHistory,
+    },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFound },
   ],
   scrollBehavior: () => ({ top: 0 }),
