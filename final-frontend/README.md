@@ -58,3 +58,19 @@ AI assistance: Codex hỗ trợ triển khai và kiểm tra theo quyền của C
 - `/admin/ledger-history` là route lịch sử được liên kết từ AdminHome. Summary URL giữ `book_q`, `user_q`, `borrowed_from`, `borrowed_to` và `group_by`.
 - Chi tiết BB dùng route riêng `/admin/ledger-history/books/:bookId` hoặc `/admin/ledger-history/users/:userId`; các query đã áp dụng được giữ lại để reload và quay về summary. Không dùng popup chi tiết.
 - Route dùng Header yêu cầu role admin; PHP `ledger_history.php` vẫn là nơi kiểm tra quyền trên mỗi request. Cần runtime Auth/API và database test để nghiệm thu tích hợp thật.
+
+## Danh sách thể loại — WEB-016
+
+- `/admin/categories`: tìm theo mã/tên, số đầu sách từ PHP/MySQL, ID giảm dần,
+  phân trang 10/20. URL giữ `q`, `page`, `per_page` để reload/quay lại.
+- Xóa dùng xác nhận trình duyệt trước request; Cancel không gọi API. OK gửi
+  JSON `{id}` bằng API client chung; lỗi FK giữ danh sách và thông báo server.
+  Xóa dòng cuối trang tự tải trang hợp lệ còn lại, giữ bộ lọc.
+- AdminLayout dùng Header của Linh, không tự kiểm tra quyền thay PHP hoặc
+  sao chép Auth. Khi #40 chưa tích hợp, route chỉ báo dependency; danh sách
+  không được mount/gọi API qua một đường bỏ qua Auth.
+- Route dành cho #17: `/admin/categories/new`, tên `admin-category-create`;
+  #18: `/admin/categories/:id/edit`, tên `admin-category-edit`. Chỉ hiện link
+  khi route tương ứng đã được đăng ký; #16 không tạo form/trang giả.
+- Kiểm thử protected UI/API thật cần Auth #40 và cấu hình DB test riêng.
+  Build/model tests không thay nghiệm thu quyền, cookie/CSRF và luồng đầy đủ.
