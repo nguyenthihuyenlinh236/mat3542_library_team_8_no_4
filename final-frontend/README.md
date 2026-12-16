@@ -52,3 +52,19 @@ try {
 `npm test` là test protocol cô lập bằng response fixtures: JSON/errors, CSRF/session, credentials option, 401/403, network, base URL và chặn endpoint ngoài base. **Không phải bằng chứng cookie trình duyệt, PHP/MySQL hoặc nghiệp vụ đã đạt.** Kiểm tra cookie/CSRF thật và Vue → PHP → MySQL còn chờ endpoint/config của #5/#9 tích hợp và runtime đúng yêu cầu.
 
 AI assistance: Codex hỗ trợ triển khai và kiểm tra theo quyền của Chung; Chung chịu trách nhiệm đọc, hiểu, xác minh và bảo vệ code. Kết quả chạy thực tế được ghi trong PR, không suy bằng chứng lịch sử thành lần chạy mới.
+
+## Danh sách thể loại — WEB-016
+
+- `/admin/categories`: tìm theo mã/tên, số đầu sách từ PHP/MySQL, ID giảm dần,
+  phân trang 10/20. URL giữ `q`, `page`, `per_page` để reload/quay lại.
+- Xóa dùng xác nhận trình duyệt trước request; Cancel không gọi API. OK gửi
+  JSON `{id}` bằng API client chung; lỗi FK giữ danh sách và thông báo server.
+  Xóa dòng cuối trang tự tải trang hợp lệ còn lại, giữ bộ lọc.
+- AdminLayout dùng Header của Linh, không tự kiểm tra quyền thay PHP hoặc
+  sao chép Auth. Khi #40 chưa tích hợp, route chỉ báo dependency; danh sách
+  không được mount/gọi API qua một đường bỏ qua Auth.
+- Route dành cho #17: `/admin/categories/new`, tên `admin-category-create`;
+  #18: `/admin/categories/:id/edit`, tên `admin-category-edit`. Chỉ hiện link
+  khi route tương ứng đã được đăng ký; #16 không tạo form/trang giả.
+- Kiểm thử protected UI/API thật cần Auth #40 và cấu hình DB test riêng.
+  Build/model tests không thay nghiệm thu quyền, cookie/CSRF và luồng đầy đủ.

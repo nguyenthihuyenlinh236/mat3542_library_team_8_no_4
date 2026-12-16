@@ -1,0 +1,67 @@
+<?php
+declare(strict_types=1);
+
+class CategoryModel
+{
+    private PDO $db;
+
+    public function __construct(PDO $db)
+    {
+        $this->db = $db;
+    }
+
+    public function search(string $keyword, array $pagination): array
+    {
+        $pattern = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $keyword) . '%';
+        $where = " WHERE c.code LIKE :code ESCAPE '!' OR c.name LIKE :name ESCAPE '!'";
+
+        $count = $this->db->prepare('SELECT COUNT(*) FROM categories c' . $where);
+        $count->execute(['code' => $pattern, 'name' => $pattern]);
+        $total = (int) $count->fetchColumn();
+
+        $statement = $this->db->prepare(
+            'SELECT c.id, c.code, c.name, c.sort_order, '
+            . '(SELECT COUNT(*) FROM books b WHERE b.category_id = c.id) AS book_count '
+            . 'FROM categories c' . $where . ' ORDER BY c.id DESC LIMIT :limit OFFSET :offset'
+        );
+        $statement->bindValue(':code', $pattern, PDO::PARAM_STR);
+        $statement->bindValue(':name', $pattern, PDO::PARAM_STR);
+        $statement->bindValue(':limit', $pagination['per_page'], PDO::PARAM_INT);
+        $statement->bindValue(':offset', $pagination['offset'], PDO::PARAM_INT);
+        $statement->execute();
+
+        return [
+            'items' => array_map([$this, 'normalize'], $statement->fetchAll(PDO::FETCH_ASSOC)),
+            'pagination' => [
+                'page' => $pagination['page'],
+                'per_page' => $pagination['per_page'],
+                'total' => $total,
+                'total_pages' => max(1, (int) ceil($total / $pagination['per_page'])),
+            ],
+        ];
+    }
+
+    public function delete(int $id): string
+    {
+        $statement = $this->db->prepare('DELETE FROM categories WHERE id = :id');
+        try {
+            $statement->execute(['id' => $id]);
+        } catch (PDOException $exception) {
+            // Let InnoDB enforce RESTRICT atomically, including concurrent book inserts.
+            if ($this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql'
+                && (int) ($exception->errorInfo[1] ?? 0) === 1451) {
+                return 'has_books';
+            }
+            throw $exception;
+        }
+        return $statement->rowCount() > 0 ? 'deleted' : 'missing';
+    }
+
+    private function normalize(array $row): array
+    {
+        $row['id'] = (int) $row['id'];
+        $row['sort_order'] = (int) $row['sort_order'];
+        $row['book_count'] = (int) $row['book_count'];
+        return $row;
+    }
+}
