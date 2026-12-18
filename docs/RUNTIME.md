@@ -200,3 +200,20 @@ Tiếp tục theo [hướng dẫn DB và PHP](../final-api/README.md) để ki�
 ## 5. Phạm vi kiểm chứng
 
 [Workflow CI](../.github/workflows/ci.yml) lint PHP, chạy npm ci/test/build và nhập schema/seed trên MySQL riêng. Tài khoản chỉ đọc của [DB smoke](../scripts/ci/db-smoke.php) không đủ cho đăng nhập bạn đọc vì Auth cập nhật last_login. Xem [bằng chứng theo máy, checklist và demo](T2.md) và [baseline ngày 14/12](../README.md).
+
+Tại `7815bbb`, CI dùng MySQL 8.4 riêng cho từng job. Script schema/seed có DROP/TRUNCATE, chỉ chạy trên DB thử mới. Từ gốc repo, sau khi chọn đúng PHP và đặt biến như [hướng dẫn API](../final-api/README.md), có thể chạy từng nhóm sau.
+
+| Kiểm tra | Lệnh | Tài khoản trên DB thử |
+|---|---|---|
+| Schema, seed, PDO, API | `php scripts/ci/db-smoke.php` | Chỉ SELECT trên DB thử. Script kiểm tra và từ chối quyền ghi. |
+| Model lịch sử | `php final-api/tests/ledger_history.php` | Cùng tài khoản chỉ đọc |
+| HTTP lịch sử | `php final-api/tests/ledger_history_http.php` | Đổi DB_USER và DB_PASSWORD sang tài khoản có SELECT và UPDATE(last_login) trên users như CI. Cần đọc cả các bảng lịch sử. |
+| Model thể loại ngoài CI | `php final-api/tests/categories.php` | Dùng riêng WEB016_TEST_* theo [README API](../final-api/README.md). |
+
+HTTP test tự mở PHP con ở cổng loopback tạm với `-c runtime/php.ini`. Kiểm tra extension dưới cấu hình này trước. Với socket riêng, cờ `-d` của tiến trình cha không truyền xuống con. Dùng thư mục ini tạm ngoài repo chứa một file .ini đặt `pdo_mysql.default_socket` và `session.save_path` theo đường dẫn tuyệt đối. Bổ sung thư mục vào PHP_INI_SCAN_DIR cho phiên test, giữ các đường dẫn quét extension hiện có. Kiểm tra bằng `php -c runtime/php.ini --ini`. Khôi phục môi trường sau test. Nếu thiếu DLL hoặc extension, dừng và dùng runtime phù hợp.
+
+CI kiểm tra protocol Vue và API, cần chạy riêng demo trình duyệt. Chỉ cập nhật required checks khi đã xác minh tên check thật và có quyền. Giữ frontend/API cùng hostname để gửi cookie SameSite=Lax. Giữ nguyên starter trong docs/final-api.
+
+## 6. Xác nhận từng máy
+
+Ghi OS, phiên bản, extension, kết nối và blocker cho từng người theo mục 4. Tái sử dụng xác nhận còn hiệu lực. Kết quả Codex Linux không xác nhận Windows native hoặc máy Đức. Dùng lockfile đã commit và tuân thủ [quy tắc review, merge và hậu kiểm](../AGENTS.md).

@@ -4,7 +4,7 @@
 
 ## Chạy từ clone sạch
 
-Mốc `dev` ngày 16/12/2026 tại `8891860` đã có đăng nhập, phân quyền, Home và đăng xuất. **G1/T2 chưa hoàn tất**. Theo dõi [phân công, checklist và demo 10 phút](docs/T2.md).
+Tại `dev 7815bbb`, schema/seed, PHP và Vue đã tích hợp. Có thể thử đăng nhập, phân quyền, Home, đăng xuất và hai màn hình Admin [tìm/xóa thể loại](http://127.0.0.1:5173/admin/categories) và [lịch sử mượn](http://127.0.0.1:5173/admin/ledger-history). Thêm thể loại (#17) còn chờ #48. **G1/T2 chưa hoàn tất**. Theo dõi [phân công, checklist và demo 10 phút](docs/T2.md).
 
 Dùng PowerShell trên Windows hoặc Bash trên Ubuntu/WSL. Cài Git trước, rồi chạy cả hai terminal trong cùng hệ điều hành. Với WSL, đặt repo trong thư mục home Linux.
 
@@ -36,7 +36,7 @@ Mở [trang đăng nhập](http://127.0.0.1:5173/login). Dùng hai cặp **demo 
 ## Bằng chứng và giới hạn
 
 - [CI dev tại 8891860](https://github.com/nguyenthihuyenlinh236/mat3542_library_team_8_no_4/actions/runs/49729557185) đã qua lint, test/build và smoke MySQL. [Checklist T2](docs/T2.md) ghi riêng smoke Auth sau merge và kết quả của từng người.
-- Linh đã kiểm chứng Auth trên WSL Ubuntu. Windows native và runtime máy Đức còn chờ xác nhận. Các chức năng thể loại và lịch sử chưa tích hợp tại mốc này.
+- Linh đã kiểm chứng Auth trên WSL Ubuntu. Windows native và runtime máy Đức còn chờ xác nhận. Tại 8891860 chưa có thể loại và lịch sử. Sau #47 và #50, xem [phạm vi CI và quyền từng tài khoản](docs/RUNTIME.md) và kết quả Chromium tại [T2](docs/T2.md).
 - Bảng dưới giữ nguyên số liệu lịch sử của #3. Những ghi chú “chưa cài” chỉ áp dụng tại baseline 14/12.
 
 ## Phiên bản và xác minh thực tế — môi trường Codex

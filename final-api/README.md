@@ -44,9 +44,9 @@ SELECT (SELECT COUNT(*) FROM admins) AS admins, (SELECT COUNT(*) FROM users) AS 
        (SELECT COUNT(*) FROM loan_rules) AS rules, (SELECT COUNT(*) FROM book_transactions) AS loans;
 ```
 
-Mốc 8891860 có 6 bảng, số dòng tương ứng 3, 7, 6, 8, 2, 10. Chỉ nhập seed một lần trên DB vừa tạo.
+Mốc 8891860 và 7815bbb có 6 bảng, số dòng tương ứng 3, 7, 6, 8, 2, 10. Chỉ nhập seed một lần trên DB vừa tạo.
 
-## 2. Cấp quyền Auth
+## 2. Cấp quyền ứng dụng G1
 
 Ví dụ TCP local. Với socket, thay **tất cả** `'127.0.0.1'` trong phần cấp quyền bằng `'localhost'`. Tạo tài khoản mới. Nếu trùng tên, dừng và đổi tên đồng bộ với DB_USER. MySQL hiển thị mật khẩu sinh ngẫu nhiên một lần. Lưu kín vào trình quản lý mật khẩu, không chụp màn hình hoặc ghi log.
 
@@ -59,11 +59,14 @@ Sau khi tạo thành công, cấp quyền cho đúng DB thử.
 ```sql
 GRANT SELECT ON library_t2.admins TO 'library_t2_app'@'127.0.0.1';
 GRANT SELECT, UPDATE(last_login) ON library_t2.users TO 'library_t2_app'@'127.0.0.1';
+GRANT SELECT, DELETE ON library_t2.categories TO 'library_t2_app'@'127.0.0.1';
+GRANT SELECT ON library_t2.books TO 'library_t2_app'@'127.0.0.1';
+GRANT SELECT ON library_t2.book_transactions TO 'library_t2_app'@'127.0.0.1';
 SHOW GRANTS FOR 'library_t2_app'@'127.0.0.1';
 exit
 ```
 
-Không chạy PHP bằng root. Chưa cần quyền ghi bảng khác. Sau khi tích hợp thể loại và lịch sử, đối chiếu truy vấn đã merge để cấp thêm đúng quyền đọc, thêm hoặc xóa cần thiết. Không cấp quyền quản trị hay quyền toàn schema cho ứng dụng.
+Không chạy PHP bằng root. [Auth](app/model/auth.php) chỉ ghi users.last_login. [Thể loại](app/model/categories.php) đọc categories và books, xóa trên categories. [Lịch sử](app/model/ledger_history.php) đọc book_transactions, books, users và categories. Không cấp INSERT, quyền DDL hay quyền toàn schema cho ứng dụng. Khi #48 tích hợp, rà truy vấn tạo mới rồi bổ sung đúng quyền trước khi thử No3.
 
 ## 3. Cấu hình môi trường cho tiến trình PHP
 
@@ -130,3 +133,35 @@ Dừng bằng Ctrl+C và đóng terminal hoặc xóa DB_PASSWORD bằng `unset D
 | PDO đọc được nhưng User login lỗi 500 | Kiểm tra SHOW GRANTS của tài khoản ứng dụng, nhất là UPDATE(last_login). Sai mật khẩu đăng nhập giao diện thường trả 401. |
 | Connection refused hoặc No such file | Kiểm tra dịch vụ, port hoặc socket thật. Trên Unix, localhost có thể chọn socket khác TCP 127.0.0.1. |
 | Quay lại Login hoặc lỗi CORS | Dùng cùng hostname và giao thức cho Vue/API, đúng origin cổng 5173. Để trống VITE_API_BASE_URL hoặc dùng http://127.0.0.1:8000/app/controller/ với Vue trên 127.0.0.1. Khởi động lại Vite sau khi đổi. |
+
+## 6. Categories — WEB-016
+
+Mọi request tới `app/controller/categories.php` cần `require_admin()`. Xóa còn yêu cầu `require_csrf()`. Giữ nguyên kiểm tra này khi demo.
+
+- `GET categories.php?q=...&page=1&per_page=10`: code/name substring search,
+  literal `%`/`_`, descending ID, `data.items` with
+  `id,code,name,sort_order,book_count` and the starter `data.pagination`.
+  Default page size is 10, allowed values are 10 and 20.
+- `POST categories.php?action=delete` with JSON `{ "id": 123 }`: 200 when
+  deleted, 404 if missing, 409 with “Thể loại đang có sách, không thể xóa.”
+  if the books FK restricts deletion. The database enforces the check
+  atomically, including concurrent book creation.
+- Creation/detail/update are not implemented by WEB-016.
+
+Model integration checks use a disposable MySQL database with the six-table
+schema already imported. Set `WEB016_TEST_DSN`, `WEB016_TEST_USER`, and
+`WEB016_TEST_PASSWORD` outside source, then run:
+
+```sh
+php -c runtime/php.ini final-api/tests/categories.php
+```
+
+Run from the repository root. The test adds its own fixtures in a transaction
+and rolls them back; it does not import/drop a schema or prove protected
+HTTP/UI integration. Never point it at a database used by the team.
+
+Riêng tài khoản model thử nghiệm cần SELECT, INSERT, DELETE trên categories và SELECT, INSERT trên books. Dùng DSN dạng `mysql:host=127.0.0.1;port=3306;dbname=library_t2;charset=utf8mb4` hoặc `mysql:unix_socket=/duong/dan/mysql.sock;dbname=library_t2;charset=utf8mb4`. Chỉ dùng php.ini mẫu nếu đủ extension. Chạy trên DB dùng một lần vì rollback vẫn có thể làm tăng AUTO_INCREMENT.
+
+## 7. Lịch sử mượn — WEB-024
+
+Đăng nhập Admin rồi mở `/admin/ledger-history`. [Controller](app/controller/ledger_history.php) chỉ cho Admin đọc. Guest nhận 401, User nhận 403. Thử lọc Physics, mở chi tiết, quay lại và chuyển nhóm bạn đọc. Kiểm tra request GET tới `ledger_history.php` và đối chiếu [kịch bản T2](../docs/T2.md). Nếu 500 sau khi nâng từ bản chỉ có Auth, kiểm tra lại SHOW GRANTS ở mục 2.
