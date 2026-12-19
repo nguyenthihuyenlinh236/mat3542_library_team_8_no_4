@@ -2,6 +2,35 @@
 
 Yêu cầu gốc: [phân công](assigne_list.md), [architecture](design/ARCHITECTURE.md), [issue #3](https://github.com/nguyenthihuyenlinh236/mat3542_library_team_8_no_4/issues/3). Không sửa tài liệu giảng viên hoặc tự hạ phiên bản khi cài thất bại.
 
+## Chọn hệ điều hành và PHP CLI
+
+Từ [clone sạch](../README.md), chọn một cách cài. Nếu đã có đúng phiên bản, chuyển tới mục 4. Các mục 1–3 là quy trình cài riêng trên Linux của mốc 14/12/2026.
+
+**Windows x64, PowerShell**
+
+1. Cài Git for Windows, [Node 26.x kèm npm](https://nodejs.org/en/download) và [MySQL Community Server 8.4 LTS](https://dev.mysql.com/downloads/mysql/) kèm client. Chọn cổng local 3306, cấu hình tài khoản quản trị chỉ dùng để khởi tạo DB và bật dịch vụ. Thêm thư mục bin của MySQL vào PATH.
+2. Tải [PHP 8.6.x Windows](https://windows.php.net/download/) x64 NTS cho CLI và Visual C++ Redistributable tương ứng. Kiểm tra checksum, giải nén vào thư mục riêng, ví dụ `C:\Tools\php86`. Nếu chưa có php.ini, sao chép php.ini-development thành php.ini ở đó. Đặt `extension_dir` trỏ tới thư mục ext của bản này. Bật các dòng `extension=pdo_mysql`, `extension=mbstring`, `extension=fileinfo`, `extension=openssl` nếu chưa nạp. Không nạp trùng module tĩnh.
+3. Chọn đúng bản cho terminal PHP, sửa đường dẫn theo máy.
+
+```powershell
+$env:Path = "C:\Tools\php86;$env:Path"
+$env:PHPRC = 'C:\Tools\php86\php.ini'
+Get-Command php,node,npm.cmd,mysql
+Get-Service *mysql*
+```
+
+**Ubuntu hoặc WSL2 Ubuntu**
+
+Dùng cùng distro cho Git, PHP, Node và MySQL. Kiểm tra `command -v php node npm mysql` để tránh chọn bản Windows. Nếu kho đã cấu hình có đúng phiên bản, cài PHP CLI 8.6 và gói mysql, mbstring, common cùng phiên bản, Node 26 kèm npm và MySQL 8.4 server/client. Kiểm tra dịch vụ bằng `systemctl status mysql` nếu dùng systemd, hoặc `service mysql status`. Nếu thiếu bản phù hợp, dùng mục 1–3 bên dưới trên Ubuntu 26.04 x64. Cần Bash, curl, tar, xz, sha256sum, APT và dpkg-deb. Sau khi cài riêng, chọn PATH trong mỗi terminal cần dùng.
+
+```bash
+export PATH="$HOME/.local/opt/php-8.6.0/bin:$HOME/.local/opt/node-v26.14.0-linux-x64/bin:$PATH"
+```
+
+**Giữ đúng php.ini.** Xem `php --ini` để biết Loaded Configuration File và các file quét thêm. Nếu cần, chọn file CLI đang dùng bằng `export PHPRC=/etc/php/8.6/cli/php.ini` (ví dụ Ubuntu). Đặt `date.timezone = Asia/Ho_Chi_Minh` và đối chiếu các thiết lập session, log, upload trong [mẫu](../runtime/php.ini) với file thực, giữ nguyên extension và đường dẫn cục bộ. Đảm bảo session.save_path tồn tại và PHP có quyền ghi. Khởi động lại CLI server khi đổi ini.
+
+`-c runtime/php.ini` thay file chính và [env.sh.example](../runtime/env.sh.example) đặt lại PHPRC. Chỉ dùng trực tiếp với bản đã tích hợp đủ module như mục 2, hoặc khi đã xác minh lại toàn bộ extension. Với bản build tĩnh mục 2, từ gốc repo có thể đặt `export PHPRC="$PWD/runtime/php.ini"` trước mục 4. Nếu mất driver, mở terminal sạch và chọn lại ini của bản cài.
+
 ## Nguồn và phạm vi
 
 - [PHP release JSON](https://www.php.net/releases/index.php?json&version=8.6.0): PHP 8.6.0, source tar.xz và SHA-256. [Hướng dẫn PHP Debian/Ubuntu](https://www.php.net/manual/en/install.unix.debian.php) phân biệt gói distro với bản upstream.
@@ -15,7 +44,7 @@ Không sửa `/etc`, shell profile, Node mặc định, datadir DB sẵn có hay
 
 ## 1. Node/npm user-local
 
-Tại root repo, tải bản mốc và đối chiếu SHA-256 từ upstream, sau đó chỉ thay PATH trong subshell ở mục 4:
+Tại root repo, tải bản mốc và đối chiếu SHA-256 từ upstream, sau đó chọn PATH như phần đầu tài liệu.
 
 ```bash
 (
@@ -92,7 +121,7 @@ Nếu APT trả 404 vì metadata cũ, làm mới metadata riêng như trên; kh�
 
 ## 3. MySQL 8.4 sandbox, không đụng DB đang dùng
 
-Đã có MySQL 8.4 hợp lệ thì giữ nguyên, dùng account được cấp và lệnh kiểm tra ở mục 4. Chỉ tạo sandbox mới nếu cần; **không trỏ lệnh initialize vào datadir có sẵn**. Không chạy schema/seed ở #3.
+Đã có MySQL 8.4 hợp lệ thì giữ nguyên, dùng account được cấp và lệnh kiểm tra ở mục 4. Chỉ tạo sandbox mới nếu cần. **không trỏ lệnh initialize vào datadir có sẵn**. Không chạy schema/seed ở #3.
 
 ```bash
 (
@@ -123,7 +152,7 @@ Nếu APT trả 404 vì metadata cũ, làm mới metadata riêng như trên; kh�
 )
 ```
 
-Sandbox `--initialize-insecure` có root chưa đặt mật khẩu, **chỉ dùng Unix socket trong thư mục 0700 thuộc user hiện tại**, với `skip-networking` và MySQL X tắt trong cấu hình đi kèm. Không expose TCP, không dùng account root này cho ứng dụng/deployment. Khi #4/#5 có schema/config, dùng account app ít quyền và secret ngoài source. Nếu cần DB TCP/remote, quản trị máy phải cấu hình account/mật khẩu/TLS trước, không bỏ `skip-networking` của sandbox.
+Sandbox `--initialize-insecure` có root chưa đặt mật khẩu, **chỉ dùng Unix socket trong thư mục 0700 thuộc user hiện tại**, với `skip-networking` và MySQL X tắt trong cấu hình đi kèm. Không expose TCP, không dùng account root này cho ứng dụng/deployment. Khi chạy ứng dụng, dùng account app ít quyền và secret ngoài source. Nếu cần DB TCP/remote, quản trị máy phải cấu hình account/mật khẩu/TLS trước, không bỏ `skip-networking` của sandbox.
 
 Chạy từ root repo trong terminal riêng:
 
@@ -142,47 +171,49 @@ Chạy từ root repo trong terminal riêng:
 
 Dừng bằng Ctrl-C trong terminal đó hoặc `mysqladmin --no-defaults --socket=... -u root shutdown` với cùng library path. Không thêm service khởi động cùng máy trong #3.
 
-## 4. Kiểm tra và chạy
+## 4. Kiểm tra trước khi chạy
 
-Từ root repo, dùng subshell để giữ PATH/PHPRC cũ khi thoát:
+Từ gốc repo, dùng terminal đã chọn PHP. Trên PowerShell dùng npm.cmd nếu cần.
+
+```sh
+php -v
+php --ini
+php -m
+php -r 'foreach (["pdo_mysql","mbstring","fileinfo","openssl","session","filter","ctype","tokenizer","mysqlnd"] as $m) { if (!extension_loaded($m)) { echo $m," missing",PHP_EOL; exit(1); } } echo date_default_timezone_get(),PHP_EOL;'
+node -v
+npm -v
+mysql --version
+```
+
+Lệnh PHP có dấu nháy kép bên trong dùng Bash hoặc PowerShell 7.3+ với chế độ truyền đối số chuẩn. Trên Windows PowerShell 5.1, dùng `php -m` để đối chiếu danh sách trên và `php -i | Select-String 'Default timezone'`. Không chia sẻ toàn bộ đầu ra php -i vì có thể chứa biến môi trường.
+
+Cần PHP 8.6.x, timezone Asia/Ho_Chi_Minh, Node 26.x và client MySQL 8.4. Với sandbox mục 3, thay `mysql --version` bằng lệnh dưới trong Bash. Giữ biến m và s cho bước nạp DB.
 
 ```bash
-(
-  set -eu
-  . runtime/env.sh.example
-  php -v
-  php -m
-  php -r 'foreach (["pdo_mysql","mbstring","fileinfo","openssl","session"] as $m) { if (!extension_loaded($m)) { fwrite(STDERR, "$m missing\n"); exit(1); } } echo date_default_timezone_get(), "\n";'
-  node -v
-  npm -v
-  m="$WEB_LIBRARY_MYSQL_HOME"
-  s="$WEB_LIBRARY_MYSQL_STATE"
-  LD_LIBRARY_PATH="$m/local-libs/usr/lib/x86_64-linux-gnu" "$m/bin/mysql" --version
-  LD_LIBRARY_PATH="$m/local-libs/usr/lib/x86_64-linux-gnu" \
-    "$m/bin/mysql" --no-defaults --socket="$s/mysql.sock" -u root \
-    -e 'SELECT VERSION(), @@time_zone, @@skip_networking; SELECT 1;'
-  php -r '$socket = getenv("WEB_LIBRARY_MYSQL_STATE") . "/mysql.sock"; $db = new PDO("mysql:unix_socket=$socket;charset=utf8mb4", "root", "", [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]); echo "PDO SELECT ", $db->query("SELECT 1")->fetchColumn(), "\n";'
-)
+m="$HOME/.local/opt/mysql-8.4.13.1-linux-glibc2.28-x86_64-minimal"
+s="$HOME/.local/share/web-library/mysql-8.4"
+LD_LIBRARY_PATH="$m/local-libs/usr/lib/x86_64-linux-gnu" "$m/bin/mysql" --version
 ```
 
-Socket smoke chỉ xác minh server/PDO và timezone, không chứng minh schema, quyền app, login hoặc nghiệp vụ đã tích hợp. Với DB được cấp riêng, dùng `mysql -h HOST -P PORT -u USER -p` để nhập mật khẩu kín, không viết `-pPASSWORD`, không paste file secret/DSN vào log hoặc issue.
+Tiếp tục theo [hướng dẫn DB và PHP](../final-api/README.md) để kiểm tra phiên bản server, timezone và PDO bằng tài khoản ứng dụng. Sau đó chạy [Vue từ lockfile](../README.md). Không phục vụ HTTP từ docs/final-api.
 
-Nhánh `dev` hiện có `final-frontend/package.json`/`package-lock.json`, PHP foundation ở `final-api/` và schema/seed ở `database/`. Chạy frontend bằng Node 26 từ root repo:
+## 5. Phạm vi kiểm chứng
 
-```powershell
-Push-Location final-frontend
-npm ci
-npm test
-npm run build
-Pop-Location
-```
+[Workflow CI](../.github/workflows/ci.yml) lint PHP, chạy npm ci/test/build và nhập schema/seed trên MySQL riêng. Tài khoản chỉ đọc của [DB smoke](../scripts/ci/db-smoke.php) không đủ cho đăng nhập bạn đọc vì Auth cập nhật last_login. Xem [bằng chứng theo máy, checklist và demo](T2.md) và [baseline ngày 14/12](../README.md).
 
-PHP lint và kiểm thử DB/API được chạy bởi workflow CI ở `../.github/workflows/ci.yml`. Workflow nạp schema/seed vào MySQL 8.4 service riêng của job; smoke và model test dùng tài khoản chỉ có quyền SELECT. HTTP auth test dùng tài khoản riêng có SELECT và chỉ được UPDATE cột `users.last_login`. Không thay DB service bằng DB cá nhân/production; `schema.sql` và `seed.sql` có lệnh DROP/TRUNCATE.
+Tại `7815bbb`, CI dùng MySQL 8.4 riêng cho từng job. Script schema/seed có DROP/TRUNCATE, chỉ chạy trên DB thử mới. Từ gốc repo, sau khi chọn đúng PHP và đặt biến như [hướng dẫn API](../final-api/README.md), có thể chạy từng nhóm sau.
 
-CI kiểm tra PHP syntax, protocol tests/build Vue, cấu trúc schema, seed tổng hợp, helper PDO/API, model lịch sử mượn và HTTP auth/filter của lịch sử với dữ liệu tổng hợp. Đây không phải nghiệm thu UI trình duyệt hoặc toàn bộ luồng nghiệp vụ Vue → PHP → MySQL. Check GitHub chỉ được dùng cho branch protection sau khi đã chạy trên PR, xác minh tên check thực tế và được người có quyền cập nhật ruleset.
+| Kiểm tra | Lệnh | Tài khoản trên DB thử |
+|---|---|---|
+| Schema, seed, PDO, API | `php scripts/ci/db-smoke.php` | Chỉ SELECT trên DB thử. Script kiểm tra và từ chối quyền ghi. |
+| Model lịch sử | `php final-api/tests/ledger_history.php` | Cùng tài khoản chỉ đọc |
+| HTTP lịch sử | `php final-api/tests/ledger_history_http.php` | Đổi DB_USER và DB_PASSWORD sang tài khoản có SELECT và UPDATE(last_login) trên users như CI. Cần đọc cả các bảng lịch sử. |
+| Model thể loại ngoài CI | `php final-api/tests/categories.php` | Dùng riêng WEB016_TEST_* theo [README API](../final-api/README.md). |
 
-Có thể chạy ứng dụng cục bộ bằng `php -c runtime/php.ini -S 127.0.0.1:8000 -t final-api` từ root repo sau khi cấu hình DB qua biến môi trường được bảo vệ. Dùng cùng hostname cho frontend/API, không trộn `localhost` và `127.0.0.1` với cookie SameSite=Lax. Không sửa starter trong `docs/final-api/`.
+HTTP test tự mở PHP con ở cổng loopback tạm với `-c runtime/php.ini`. Kiểm tra extension dưới cấu hình này trước. Với socket riêng, cờ `-d` của tiến trình cha không truyền xuống con. Dùng thư mục ini tạm ngoài repo chứa một file .ini đặt `pdo_mysql.default_socket` và `session.save_path` theo đường dẫn tuyệt đối. Bổ sung thư mục vào PHP_INI_SCAN_DIR cho phiên test, giữ các đường dẫn quét extension hiện có. Kiểm tra bằng `php -c runtime/php.ini --ini`. Khôi phục môi trường sau test. Nếu thiếu DLL hoặc extension, dừng và dùng runtime phù hợp.
 
-## 5. Xác nhận từng máy
+CI kiểm tra protocol Vue và API, cần chạy riêng demo trình duyệt. Chỉ cập nhật required checks khi đã xác minh tên check thật và có quyền. Giữ frontend/API cùng hostname để gửi cookie SameSite=Lax. Giữ nguyên starter trong docs/final-api.
 
-Bảng phiên bản/kết quả môi trường Codex ở [README](../README.md). Linh, Chung và Đức phải tự chạy mục 4 trên máy mình, ghi OS, phiên bản, extension, kết quả kết nối và blocker; chưa có xác nhận thì ghi **chưa xác minh**, không suy từ Codex sang máy thành viên. Không tạo lockfile giả. Đức review phần runtime của Chung; chỉ leader có quyền quyết định merge, kiểm chứng sau merge trước DONE.
+## 6. Xác nhận từng máy
+
+Ghi OS, phiên bản, extension, kết nối và blocker cho từng người theo mục 4. Tái sử dụng xác nhận còn hiệu lực. Kết quả Codex Linux không xác nhận Windows native hoặc máy Đức. Dùng lockfile đã commit và tuân thủ [quy tắc review, merge và hậu kiểm](../AGENTS.md).

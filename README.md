@@ -2,27 +2,46 @@
 
 Đồ án No4 — Quản lý thư viện. PHP Model–Controller, Vue và MySQL theo [phân công](docs/assigne_list.md), [đặc tả](docs/No4_quan_ly_thu_vien.md) và [architecture](docs/design/ARCHITECTURE.md). Giữ nguyên tài liệu giảng viên.
 
-## Cài và chạy
+## Chạy từ clone sạch
 
-Xem [hướng dẫn runtime WEB-003](docs/RUNTIME.md): nguồn tải chính thức, kiểm tra checksum, cài user-local không ghi đè môi trường đang dùng, cấu hình PHP/MySQL và các lệnh kiểm tra. Mẫu cấu hình không chứa secret nằm trong `runtime/`.
+Tại `dev 7815bbb`, schema/seed, PHP và Vue đã tích hợp. Có thể thử đăng nhập, phân quyền, Home, đăng xuất và hai màn hình Admin [tìm/xóa thể loại](http://127.0.0.1:5173/admin/categories) và [lịch sử mượn](http://127.0.0.1:5173/admin/ledger-history). Thêm thể loại (#17) còn chờ #48. **G1/T2 chưa hoàn tất**. Theo dõi [phân công, checklist và demo 10 phút](docs/T2.md).
 
-Từ root repo, dùng một subshell để chọn runtime đã cài, không đổi cấu hình shell lâu dài:
+Dùng PowerShell trên Windows hoặc Bash trên Ubuntu/WSL. Cài Git trước, rồi chạy cả hai terminal trong cùng hệ điều hành. Với WSL, đặt repo trong thư mục home Linux.
 
-```bash
-(
-  . runtime/env.sh.example
-  php -v
-  php -m
-  node -v
-  npm -v
-)
+```sh
+git clone --branch dev https://github.com/nguyenthihuyenlinh236/mat3542_library_team_8_no_4.git
+cd mat3542_library_team_8_no_4
+git rev-parse HEAD
+git status --short
 ```
 
-Nhánh `dev` hiện đã có schema/seed (#4), PHP foundation (#5) và Vue foundation (#6). Điều này chưa đồng nghĩa các luồng nghiệp vụ đã nghiệm thu end-to-end. Workflow CI ở [.github/workflows/ci.yml](.github/workflows/ci.yml) chạy PHP lint, Node 26 `npm ci`/test/build, rồi nạp schema và seed vào MySQL 8.4 dùng riêng cho job; smoke/model dùng tài khoản chỉ đọc, HTTP auth dùng tài khoản test chỉ được cập nhật `users.last_login`. Xem [hướng dẫn runtime và CI](docs/RUNTIME.md).
+1. [Chọn và kiểm tra runtime](docs/RUNTIME.md) PHP 8.6.x, Node 26.x và MySQL 8.4.x. Vue 3.5.47 được cài từ lockfile. Giữ php.ini thực tế có các extension của máy.
+2. **Terminal 1, từ gốc repo** — [Tạo DB thử, nạp SQL, cấp quyền, kiểm tra PDO và chạy PHP](final-api/README.md). Chỉ chạy SQL trên DB trống dùng một lần. Dùng tài khoản ứng dụng riêng.
+3. **Terminal 2, từ gốc repo** — chọn lại Node 26 nếu dùng PATH tạm. Trên Windows dùng `npm.cmd` nếu PowerShell chặn `npm.ps1`. Dừng nếu có lệnh lỗi.
+
+```sh
+cd final-frontend
+node -v
+npm -v
+npm ci
+npm test
+npm run build
+npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
+```
+
+Mở [trang đăng nhập](http://127.0.0.1:5173/login). Dùng hai cặp **demo Admin và User** ở [dòng 14–15 của seed](database/seed.sql#L14-L15), chỉ dùng trong DB thử. Thử từng vai trò, tải lại Home, mở menu, đăng xuất và kiểm tra URL được bảo vệ quay về Login. Dừng từng server bằng Ctrl+C.
+
+Để trống `VITE_API_BASE_URL` khi chạy local. Với hostname trên, API là `http://127.0.0.1:8000/app/controller/`. Nếu dùng `localhost`, dùng đồng thời cho hai server và trình duyệt. [Client](final-frontend/src/services/api.js) kiểm tra hostname và giao thức. Cấu hình sai có thể làm mất cookie. Không đưa bí mật vào biến `VITE_*`.
+
+## Bằng chứng và giới hạn
+
+- [CI dev tại 8891860](https://github.com/nguyenthihuyenlinh236/mat3542_library_team_8_no_4/actions/runs/49729557185) đã qua lint, test/build và smoke MySQL. [Checklist T2](docs/T2.md) ghi riêng smoke Auth sau merge và kết quả của từng người.
+- Linh đã kiểm chứng Auth trên WSL Ubuntu. Windows native và runtime máy Đức còn chờ xác nhận. Tại 8891860 chưa có thể loại và lịch sử. Sau #47 và #50, xem [phạm vi CI và quyền từng tài khoản](docs/RUNTIME.md) và kết quả Chromium tại [T2](docs/T2.md).
+- Bảng dưới giữ nguyên số liệu lịch sử của #3. Những ghi chú “chưa cài” chỉ áp dụng tại baseline 14/12.
 
 ## Phiên bản và xác minh thực tế — môi trường Codex
 
-Kiểm kê ngày 14/12/2026, baseline `dev` `aa48558c03545f2ed0840ddfa78cafb52370fcdd`. Đây **không phải xác nhận máy A/B/C**. Runtime user-local chỉ có hiệu lực khi chọn PATH theo hướng dẫn; Node mặc định ban đầu vẫn giữ nguyên.
+Kiểm kê ngày 14/12/2026, baseline `dev` `aa48558c03545f2ed0840ddfa78cafb52370fcdd`. Đây **không phải xác nhận máy Linh, Chung hoặc Đức**. Runtime user-local chỉ có hiệu lực khi chọn PATH theo hướng dẫn; Node mặc định ban đầu vẫn giữ nguyên.
 
 | Thành phần | Yêu cầu repo | Môi trường được chọn cho #3 |
 |---|---|---|
@@ -35,11 +54,5 @@ Kiểm kê ngày 14/12/2026, baseline `dev` `aa48558c03545f2ed0840ddfa78cafb5237
 | MySQL | Đề xuất 8.4 LTS | Client và `SELECT VERSION()` báo 8.4.13 (archive upstream 8.4.13.1), sandbox socket-only, không schema/seed app |
 
 Các lệnh nghiệm thu runtime: `php -v`, `php -m`, kiểm tra extension/timezone bằng PHP, `node -v`, `npm -v`, `mysql --version`, SQL `SELECT VERSION(), @@time_zone, @@skip_networking; SELECT 1` và PDO `SELECT 1` qua socket riêng. Không đồng nhất smoke server/PDO với nghiệm thu chức năng hay quyền DB ứng dụng.
-
-## Phần còn phải xác minh
-
-- Linh, Chung và Đức: **chưa có xác nhận runtime trên máy từng người**. Mỗi người chạy checklist trong hướng dẫn, cung cấp phiên bản/kết quả thật hoặc blocker, không gửi mật khẩu/log chứa secret.
-- CI #8 được thiết lập trong workflow; kết quả GitHub Actions chỉ được xem là đạt sau khi workflow thực sự chạy. Workflow xanh không thay nghiệm thu nghiệp vụ Vue → PHP → MySQL.
-- Đức review phần của Chung; Linh cấp phép merge, kiểm chứng sau merge trước DONE. Không tự merge/approve/đóng issue/đổi project status.
 
 Không commit secret, dữ liệu DB, binaries, toolchain hoặc log.
