@@ -46,16 +46,16 @@ if ($isMysql) {
     $pdo->exec('DELETE FROM admins WHERE id = 9001');
     $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
 
-    $pdo->exec("INSERT INTO admins (id, login_id, password_hash, actived_flag) VALUES (9001, 'test_admin_025', 'hash', 1)");
+    $pdo->exec("INSERT INTO admins (id, login_id, password, actived_flag) VALUES (9001, 'test_admin_025', 'hash', 1)");
     $pdo->exec("INSERT INTO categories (id, code, name, sort_order) VALUES (9001, 'TST025', 'Test Cat 025', 1)");
     for ($b = 9101; $b <= 9112; $b++) {
-        $pdo->exec("INSERT INTO books (id, category_id, name, author, publisher, publish_year, shelf_location, quantity)
-                    VALUES ({$b}, 9001, 'Book {$b}', 'Author', 'Pub', 2025, 'A1', 5)");
+        $pdo->exec("INSERT INTO books (id, category_id, name, author, publisher, publish_year, shelf, quantity, description)
+                    VALUES ({$b}, 9001, 'Book {$b}', 'Author', 'Pub', 2025, 'A1', 5, '')");
     }
-    $pdo->exec("INSERT INTO users (id, name, type, user_code, email, password_hash, status) VALUES
-                (9001, 'Student 025', 2, 'SV9001', 'sv9001@example.test', 'hash', 1),
-                (9002, 'Teacher 025', 1, 'GV9002', 'gv9002@example.test', 'hash', 1),
-                (9003, 'Overdue 025', 1, 'GV9003', 'gv9003@example.test', 'hash', 1)");
+    $pdo->exec("INSERT INTO users (id, name, type, user_code, email, password, description, status) VALUES
+                (9001, 'Student 025', 2, 'SV9001', 'sv9001@example.test', 'hash', '', 1),
+                (9002, 'Teacher 025', 1, 'GV9002', 'gv9002@example.test', 'hash', '', 1),
+                (9003, 'Overdue 025', 1, 'GV9003', 'gv9003@example.test', 'hash', '', 1)");
 } elseif (extension_loaded('pdo_sqlite')) {
     $pdo = new PDO('sqlite::memory:');
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
@@ -100,6 +100,9 @@ try {
 assert_true($threw, 'Invalid user_type 3 must throw ApiException(422)');
 
 // 2. Missing rule in DB throws ApiException (restored immediately)
+if ($isMysql) {
+    $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
+}
 $pdo->exec('DELETE FROM loan_rules WHERE user_type = 1');
 $threwMissing = false;
 try {
@@ -109,6 +112,9 @@ try {
 }
 assert_true($threwMissing, 'Missing rule in DB must throw ApiException(422)');
 $pdo->exec('INSERT INTO loan_rules (user_type, max_books, loan_days, renew_days, max_renew) VALUES (1, 10, 30, 7, 1)');
+if ($isMysql) {
+    $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
+}
 
 // 3. Student rule (5 books / 14 days) & boundary 4/5
 $borrowOk = loan_can_borrow($pdo, 9001, 2, 9101, $today);
