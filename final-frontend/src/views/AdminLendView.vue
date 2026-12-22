@@ -38,17 +38,20 @@ async function selectReader(r) {
   if (busy.value) return
   const seq = ++summarySeq
   selectedReader.value = r
+  readerSummary.value = null
+  validatedSnapshot.value = null
   errors.value = {}
   generalError.value = ''
   try {
     const res = await api.request(`lend.php?action=reader_summary&id=${encodeURIComponent(r.id)}`)
     if (seq !== summarySeq) return
     readerSummary.value = res.data || null
-    if (readerSummary.value?.max_return_plan_date && !returnPlanDate.value) {
+    if (readerSummary.value?.max_return_plan_date) {
       returnPlanDate.value = readerSummary.value.max_return_plan_date
     }
   } catch (e) {
     if (seq !== summarySeq) return
+    readerSummary.value = null
     generalError.value = e.message || 'Không thể tải quy định bạn đọc.'
   }
 }
@@ -91,18 +94,23 @@ async function validateLend() {
 
 async function confirmLend() {
   if (busy.value) return
+  const snap = validatedSnapshot.value
+  if (!snap?.user?.id || !snap?.book?.id || !snap?.return_plan_date) {
+    generalError.value = 'Thiếu dữ liệu xác nhận từ server.'
+    step.value = 1
+    return
+  }
   busy.value = true
   errors.value = {}
   generalError.value = ''
   try {
-    const snap = validatedSnapshot.value
     const res = await api.request('lend.php?action=create', {
       method: 'POST',
       body: {
-        user_id: snap?.user?.id || selectedReader.value?.id || 0,
-        book_id: snap?.book?.id || selectedBook.value?.id || 0,
-        return_plan_date: snap?.return_plan_date || returnPlanDate.value,
-        description: snap?.description ?? description.value,
+        user_id: snap.user.id,
+        book_id: snap.book.id,
+        return_plan_date: snap.return_plan_date,
+        description: snap.description ?? '',
       },
     })
     createdResult.value = res.data || null

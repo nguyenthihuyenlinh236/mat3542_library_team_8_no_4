@@ -47,11 +47,19 @@ if ($ruleCount === 0) {
     $pdo->exec($seedSql);
 }
 
-// Worker mode for true 2-process concurrency testing
+// Worker mode for true overlapping 2-process concurrency testing
 if (($argv[1] ?? '') === 'worker') {
     $u = (int) ($argv[2] ?? 0);
     $b = (int) ($argv[3] ?? 0);
     $plan = (string) ($argv[4] ?? '');
+    $barrier = (string) ($argv[5] ?? '');
+    if ($barrier !== '') {
+        file_put_contents($barrier . '.ready', "1\n", FILE_APPEND | LOCK_EX);
+        $deadline = microtime(true) + 5.0;
+        while (!file_exists($barrier . '.go') && microtime(true) < $deadline) {
+            usleep(1000);
+        }
+    }
     try {
         $res = lend_create($pdo, 9201, ['user_id' => $u, 'book_id' => $b, 'return_plan_date' => $plan, 'description' => 'worker']);
         echo 'OK:' . $res['transaction_id'] . "\n";
@@ -65,7 +73,7 @@ if (($argv[1] ?? '') === 'worker') {
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
 $pdo->exec('DELETE FROM book_transactions WHERE user_id IN (9201, 9202, 9203)');
 $pdo->exec('DELETE FROM users WHERE id IN (9201, 9202, 9203)');
-$pdo->exec('DELETE FROM books WHERE id IN (9301, 9302, 9303, 9304, 9305, 9306)');
+$pdo->exec('DELETE FROM books WHERE id IN (9301, 9302, 9303, 9304, 9305, 9306, 9307)');
 $pdo->exec('DELETE FROM categories WHERE id = 9201');
 $pdo->exec('DELETE FROM admins WHERE id = 9201');
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
@@ -78,7 +86,8 @@ $pdo->exec("INSERT INTO books (id, category_id, name, author, publisher, publish
             (9303, 9201, 'Quota Book 3', 'Author', 'Pub', 2025, 'B3', 3, ''),
             (9304, 9201, 'Quota Book 4', 'Author', 'Pub', 2025, 'B4', 3, ''),
             (9305, 9201, 'Quota Book 5', 'Author', 'Pub', 2025, 'B5', 3, ''),
-            (9306, 9201, 'Quota Book 6', 'Author', 'Pub', 2025, 'B6', 3, '')");
+            (9306, 9201, 'Quota Book 6', 'Author', 'Pub', 2025, 'B6', 3, ''),
+            (9307, 9201, 'Quota Book 7', 'Author', 'Pub', 2025, 'B7', 3, '')");
 $pdo->exec("INSERT INTO users (id, name, type, user_code, email, password, description, status) VALUES
             (9201, 'Active Student', 2, 'SV9201', 'sv9201@example.test', 'hash', '', 1),
             (9202, 'Active Teacher', 1, 'GV9202', 'gv9202@example.test', 'hash', '', 1),
@@ -129,22 +138,35 @@ try {
 }
 assert_true($threwDesc, 'Description > 500 chars must be blocked');
 
-// Helper to run 2 concurrent PHP workers
+// Helper to run 2 truly overlapping concurrent PHP workers via barrier files
 $runConcurrentWorkers = function (array $w1, array $w2) use ($validPlan): array {
     $php = PHP_BINARY;
     $script = __FILE__;
     $nullDev = PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';
-    $spawn = function (array $w) use ($php, $script, $validPlan, $nullDev) {
+    $barrier = sys_get_temp_dir() . '/web026_barrier_' . bin2hex(random_bytes(4));
+    @unlink($barrier . '.ready');
+    @unlink($barrier . '.go');
+    $spawn = function (array $w) use ($php, $script, $validPlan, $nullDev, $barrier) {
         return proc_open(
-            [$php, $script, 'worker', (string) $w['user_id'], (string) $w['book_id'], $validPlan],
+            [$php, $script, 'worker', (string) $w['user_id'], (string) $w['book_id'], $validPlan, $barrier],
             [1 => ['file', $nullDev, 'w'], 2 => ['file', $nullDev, 'w']],
             $pipes
         );
     };
     $p1 = $spawn($w1);
     $p2 = $spawn($w2);
+    $deadline = microtime(true) + 5.0;
+    while (microtime(true) < $deadline) {
+        if (file_exists($barrier . '.ready') && substr_count((string) file_get_contents($barrier . '.ready'), "\n") >= 2) {
+            break;
+        }
+        usleep(1000);
+    }
+    touch($barrier . '.go');
     $c1 = proc_close($p1);
     $c2 = proc_close($p2);
+    @unlink($barrier . '.ready');
+    @unlink($barrier . '.go');
     return [$c1, $c2];
 };
 
@@ -154,19 +176,22 @@ assert_true(($c1 === 0 && $c2 === 2) || ($c1 === 2 && $c2 === 0), 'Exactly one w
 assert_true((int) $pdo->query('SELECT COUNT(*) FROM book_transactions WHERE book_id = 9301 AND return_actual_date IS NULL')->fetchColumn() === 1,
     'DB must have exactly 1 open loan for last copy');
 
-// 5. Concurrency test B: ensure student 9201 has exactly 4/5 open loans, then 2 workers race for 2 different books
+// 5. Concurrency test B: ensure student 9201 has exactly 4/5 open loans, then 2 workers race for 2 fresh books (9306 vs 9307)
 $open9201 = (int) $pdo->query('SELECT COUNT(*) FROM book_transactions WHERE user_id = 9201 AND return_actual_date IS NULL')->fetchColumn();
 $fillBooks = [9302, 9303, 9304, 9305];
 for ($i = 0; $open9201 < 4 && $i < count($fillBooks); $i++) {
     lend_create($pdo, 9201, ['user_id' => 9201, 'book_id' => $fillBooks[$i], 'return_plan_date' => $validPlan, 'description' => '']);
     $open9201++;
 }
-[$q1, $q2] = $runConcurrentWorkers(['user_id' => 9201, 'book_id' => 9305], ['user_id' => 9201, 'book_id' => 9306]);
+[$q1, $q2] = $runConcurrentWorkers(['user_id' => 9201, 'book_id' => 9306], ['user_id' => 9201, 'book_id' => 9307]);
 assert_true(($q1 === 0 && $q2 === 2) || ($q1 === 2 && $q2 === 0), 'Exactly one worker must succeed at 4/5 quota');
 assert_true((int) $pdo->query('SELECT COUNT(*) FROM book_transactions WHERE user_id = 9201 AND return_actual_date IS NULL')->fetchColumn() === 5,
     'Student 9201 must not exceed quota 5');
 
-// 6. Change after validate: user 9202 validates book 9302, then gets locked before create -> create blocked
+// 6. Change after validate: validate succeeds for 9202, then user is locked before create -> create blocked & DB unchanged
+$snap9202 = lend_validate($pdo, ['user_id' => 9202, 'book_id' => 9302, 'return_plan_date' => $validPlan, 'description' => '']);
+assert_true($snap9202['user']['id'] == 9202, 'Validate must succeed before lock');
+$before9202 = (int) $pdo->query('SELECT COUNT(*) FROM book_transactions WHERE user_id = 9202')->fetchColumn();
 $pdo->exec('UPDATE users SET status = 0 WHERE id = 9202');
 $threwAfterLock = false;
 try {
@@ -175,11 +200,13 @@ try {
     $threwAfterLock = $e->status === 422;
 }
 assert_true($threwAfterLock, 'User locked after validate must be blocked on create');
+assert_true((int) $pdo->query('SELECT COUNT(*) FROM book_transactions WHERE user_id = 9202')->fetchColumn() === $before9202,
+    'Failed create must not insert any transaction');
 
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
 $pdo->exec('DELETE FROM book_transactions WHERE user_id IN (9201, 9202, 9203)');
 $pdo->exec('DELETE FROM users WHERE id IN (9201, 9202, 9203)');
-$pdo->exec('DELETE FROM books WHERE id IN (9301, 9302, 9303, 9304, 9305, 9306)');
+$pdo->exec('DELETE FROM books WHERE id IN (9301, 9302, 9303, 9304, 9305, 9306, 9307)');
 $pdo->exec('DELETE FROM categories WHERE id = 9201');
 $pdo->exec('DELETE FROM admins WHERE id = 9201');
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 1');
