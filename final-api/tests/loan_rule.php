@@ -24,6 +24,12 @@ if ($isMysql) {
         (string) (getenv('WEB025_TEST_PASS') ?: ''),
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
     );
+    // Fail-fast guard: never run destructive schema/seed/delete operations on a working DB.
+    $dbName = (string) $pdo->query('SELECT DATABASE()')->fetchColumn();
+    if ($dbName !== 'web025_test') {
+        fwrite(STDERR, "FAIL: Refusing to run WEB-025 tests on database '{$dbName}'. Expected dedicated test DB 'web025_test'.\n");
+        exit(1);
+    }
     // Load project schema/seed into the disposable MySQL test database if empty.
     $hasRulesTable = (bool) $pdo->query("SHOW TABLES LIKE 'loan_rules'")->fetchColumn();
     if (!$hasRulesTable) {
