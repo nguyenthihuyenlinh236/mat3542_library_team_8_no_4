@@ -59,6 +59,10 @@ if (($argv[1] ?? '') === 'worker') {
         while (!file_exists($barrier . '.go') && microtime(true) < $deadline) {
             usleep(1000);
         }
+        if (!file_exists($barrier . '.go')) {
+            fwrite(STDERR, "FAIL: Worker barrier .go timeout\n");
+            exit(1);
+        }
     }
     try {
         $res = lend_create($pdo, 9201, ['user_id' => $u, 'book_id' => $b, 'return_plan_date' => $plan, 'description' => 'worker']);
@@ -156,12 +160,15 @@ $runConcurrentWorkers = function (array $w1, array $w2) use ($validPlan): array 
     $p1 = $spawn($w1);
     $p2 = $spawn($w2);
     $deadline = microtime(true) + 5.0;
+    $bothReady = false;
     while (microtime(true) < $deadline) {
         if (file_exists($barrier . '.ready') && substr_count((string) file_get_contents($barrier . '.ready'), "\n") >= 2) {
+            $bothReady = true;
             break;
         }
         usleep(1000);
     }
+    assert_true($bothReady, 'Both concurrent workers must reach barrier before .go');
     touch($barrier . '.go');
     $c1 = proc_close($p1);
     $c2 = proc_close($p2);
@@ -200,6 +207,7 @@ try {
     $threwAfterLock = $e->status === 422;
 }
 assert_true($threwAfterLock, 'User locked after validate must be blocked on create');
+assert_true($pdo->inTransaction() === false, 'Transaction must be rolled back / ended after error');
 assert_true((int) $pdo->query('SELECT COUNT(*) FROM book_transactions WHERE user_id = 9202')->fetchColumn() === $before9202,
     'Failed create must not insert any transaction');
 
