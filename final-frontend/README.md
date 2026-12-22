@@ -69,8 +69,26 @@ AI assistance: Codex hỗ trợ triển khai và kiểm tra theo quyền của C
 - AdminLayout dùng Header của Linh, không tự kiểm tra quyền thay PHP hoặc
   sao chép Auth. Khi #40 chưa tích hợp, route chỉ báo dependency; danh sách
   không được mount/gọi API qua một đường bỏ qua Auth.
-- Route dành cho #17: `/admin/categories/new`, tên `admin-category-create`;
-  #18: `/admin/categories/:id/edit`, tên `admin-category-edit`. Chỉ hiện link
-  khi route tương ứng đã được đăng ký; #16 không tạo form/trang giả.
+- `/admin/categories/new`, tên `admin-category-create`, là form thêm của
+  #17. `/admin/categories/:id/edit`, tên `admin-category-edit`, dành cho #18;
+  chỉ hiện link sửa khi route thật được đăng ký, không dựng trang giả.
 - Kiểm thử protected UI/API thật cần Auth #40 và cấu hình DB test riêng.
   Build/model tests không thay nghiệm thu quyền, cookie/CSRF và luồng đầy đủ.
+
+## Thêm thể loại — WEB-017
+
+`/admin/categories/new` dùng cùng AdminLayout/Header; không tạo hoặc sao chép
+Auth. Form khởi tạo trống, nhập → PHP validate → xác nhận chỉ đọc → POST lưu
+→ hoàn tất. “Sửa lại” không gọi API/ghi DB và giữ nguyên dữ liệu đã nhập.
+Lỗi code/name/order nằm trên trường tương ứng; lỗi unique khi lưu đưa về
+bước nhập, giữ giá trị. 403 CSRF giữ bước xác nhận/thông báo; 401 do client
+chung xử lý. Nút bị khóa khi gửi, không retry ghi tự động.
+
+`components/CategoryForm.vue` nhận `v-model` (code/name/sort_order), `errors`,
+`busy` và phát `submit`; component không tự gọi API, có thể dùng lại cho #18.
+`CategoryCreateView.vue` giữ state ba bước trong bộ nhớ, dùng snapshot PHP
+đã chuẩn hóa để xác nhận/lưu, không lưu form vào localStorage.
+
+PR #47 và #40 chưa tích hợp thì chỉ báo dependency, không nghiệm thu protected
+form/UI hoặc Vue → PHP → MySQL bằng build/model test. Dependency xếp chồng
+được nêu trong PR #17; không báo phần kế thừa #16 là đã merge.
