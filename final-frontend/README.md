@@ -53,6 +53,12 @@ try {
 
 AI assistance: Codex hỗ trợ triển khai và kiểm tra theo quyền của Chung; Chung chịu trách nhiệm đọc, hiểu, xác minh và bảo vệ code. Kết quả chạy thực tế được ghi trong PR, không suy bằng chứng lịch sử thành lần chạy mới.
 
+## Lịch sử mượn — WEB-024
+
+- `/admin/ledger-history` là route lịch sử được liên kết từ AdminHome. Summary URL giữ `book_q`, `user_q`, `borrowed_from`, `borrowed_to` và `group_by`.
+- Chi tiết BB dùng route riêng `/admin/ledger-history/books/:bookId` hoặc `/admin/ledger-history/users/:userId`; các query đã áp dụng được giữ lại để reload và quay về summary. Không dùng popup chi tiết.
+- Route dùng Header yêu cầu role admin; PHP `ledger_history.php` vẫn là nơi kiểm tra quyền trên mỗi request. Cần runtime Auth/API và database test để nghiệm thu tích hợp thật.
+
 ## Danh sách thể loại — WEB-016
 
 - `/admin/categories`: tìm theo mã/tên, số đầu sách từ PHP/MySQL, ID giảm dần,
