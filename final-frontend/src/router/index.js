@@ -23,6 +23,7 @@ export default createRouter({
         { path: 'new', name: 'admin-category-create', component: () => import('../views/CategoryCreateView.vue') },
       ],
     },
+    { path: '/admin/ledger', name: 'admin-ledger', component: () => import('../views/AdminLedgerView.vue') },
     { path: '/admin/ledger-history', name: 'admin-loan-history', component: AdminLoanHistory },
     {
       path: '/admin/ledger-history/books/:bookId',
