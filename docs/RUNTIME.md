@@ -15,7 +15,7 @@ Từ [clone sạch](../README.md), chọn một cách cài. Nếu đã có đún
 ```powershell
 $env:Path = "C:\Tools\php86;$env:Path"
 $env:PHPRC = 'C:\Tools\php86\php.ini'
-Get-Command php,node,npm.cmd,mysql
+Get-Command -Name @('php', 'node', 'npm.cmd', 'mysql')
 Get-Service *mysql*
 ```
 
@@ -119,6 +119,24 @@ Trên máy đã có compiler/development headers phù hợp có thể dùng chú
 
 Nếu APT trả 404 vì metadata cũ, làm mới metadata riêng như trên; không dùng `--allow-unauthenticated`. Nếu vẫn không tải/build được, ghi gói/lỗi và nhờ quản trị máy cấp toolchain; không sửa version yêu cầu hoặc báo PHP/extensions đạt.
 
+### Composer, thư và giới hạn của PHP tối thiểu
+
+Bản build `--disable-all` ở mục 2 phục vụ T2. Chạy `php --ini` và `php -m` với chính tùy chọn `-c` của server nếu có. Nếu dùng extension động, giữ ini của bản cài và áp dụng các giá trị tương ứng trong [php.ini mẫu](../runtime/php.ini). Sao chép riêng file mẫu có thể làm mất extension.
+
+Để cài PHPMailer từ lockfile, dùng Composer 2 với PHP 8.6.x có Phar, OpenSSL, mbstring, filter, ctype, hash, CA tin cậy và unzip hoặc zip. Có thể dùng CLI riêng cho Composer nếu binary tối thiểu thiếu Phar. Từ gốc repo, kiểm tra PHP của Composer bằng `composer -vvv --version` rồi chạy trong terminal chưa nạp secret.
+
+```sh
+php -r 'var_dump(extension_loaded("Phar"));'
+cd final-api
+composer install --no-dev --prefer-dist --no-interaction
+composer check-platform-reqs --no-dev
+cd ..
+```
+
+Kiểm tra lại các extension của tiến trình API ở mục 4. Server dùng vendor/autoload.php đã giải nén. Kiểm tra platform không chứng minh đã gửi thư. [SMTP](SMTP.md) mô tả TLS và các biến riêng của PHP. Không tắt xác minh chứng chỉ để xử lý lỗi CA.
+
+Ở dev 90710ca, [#61](https://github.com/nguyenthihuyenlinh236/mat3542_library_team_8_no_4/pull/61) chưa merge. Argon2id cho mật khẩu Unicode dài của #61/#63 còn chờ tích hợp. Kiểm tra bằng `php -r 'var_dump(password_algos(), defined("PASSWORD_ARGON2ID"));'`. Binary chỉ có 2y vẫn chạy T2 với seed bcrypt. Không dùng kết quả này để xác nhận đăng ký trên nhánh khác. Khi #61 tích hợp, đối chiếu lại hướng dẫn build và capability trên đúng HEAD.
+
 ## 3. MySQL 8.4 sandbox, không đụng DB đang dùng
 
 Đã có MySQL 8.4 hợp lệ thì giữ nguyên, dùng account được cấp và lệnh kiểm tra ở mục 4. Chỉ tạo sandbox mới nếu cần. **không trỏ lệnh initialize vào datadir có sẵn**. Không chạy schema/seed ở #3.
@@ -201,7 +219,7 @@ Tiếp tục theo [hướng dẫn DB và PHP](../final-api/README.md) để ki�
 
 [Workflow CI](../.github/workflows/ci.yml) lint PHP, chạy npm ci/test/build và nhập schema/seed trên MySQL riêng. Tài khoản chỉ đọc của [DB smoke](../scripts/ci/db-smoke.php) không đủ cho đăng nhập bạn đọc vì Auth cập nhật last_login. Xem [bằng chứng theo máy, checklist và demo](T2.md) và [baseline ngày 14/12](../README.md).
 
-Tại `6fbd6e7`, CI dùng MySQL 8.4 riêng cho từng job. Script schema/seed có DROP/TRUNCATE, chỉ chạy trên DB thử mới. Từ gốc repo, sau khi chọn đúng PHP và đặt biến như [hướng dẫn API](../final-api/README.md), có thể chạy từng nhóm sau.
+Tại `90710ca`, CI dùng MySQL 8.4 riêng cho từng job. Script schema/seed có DROP/TRUNCATE, chỉ chạy trên DB thử mới. Từ gốc repo, sau khi chọn đúng PHP và đặt biến như [hướng dẫn API](../final-api/README.md), có thể chạy từng nhóm sau.
 
 | Kiểm tra | Lệnh | Tài khoản trên DB thử |
 |---|---|---|

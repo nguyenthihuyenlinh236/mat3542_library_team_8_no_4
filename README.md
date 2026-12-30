@@ -4,7 +4,9 @@
 
 ## Chạy từ clone sạch
 
-Tại `dev 6fbd6e7`, schema/seed, PHP và Vue đã tích hợp. Có thể thử đăng nhập, phân quyền, Home, đăng xuất và hai màn hình Admin [tìm/xóa thể loại](http://127.0.0.1:5173/admin/categories) và [lịch sử mượn](http://127.0.0.1:5173/admin/ledger-history). Từ danh sách, Admin mở [đăng ký thể loại](http://127.0.0.1:5173/admin/categories/new) (#48). Cập nhật [quyền INSERT trên categories](final-api/README.md) trước khi lưu. **G1/T2 chưa hoàn tất**. Theo dõi [phân công, checklist và demo 10 phút](docs/T2.md).
+Tại `dev 90710ca`, schema/seed, PHP và Vue đã tích hợp. Có thể thử đăng nhập, phân quyền, Home, đăng xuất và hai màn hình Admin [tìm/xóa thể loại](http://127.0.0.1:5173/admin/categories) và [lịch sử mượn](http://127.0.0.1:5173/admin/ledger-history). Từ danh sách, Admin mở [đăng ký thể loại](http://127.0.0.1:5173/admin/categories/new) (#48). Cập nhật [quyền INSERT trên categories](final-api/README.md) trước khi lưu. **G1/T2 chưa hoàn tất**. Theo dõi [phân công, checklist và demo 10 phút](docs/T2.md).
+
+**Phạm vi chạy.** T2 gồm No1, No2, No3 và No13. Đọc [giới hạn liên kết chi tiết bạn đọc](docs/T2.md) trước demo. No8 đã tích hợp qua #60 tại [/admin/users](http://127.0.0.1:5173/admin/users). Khóa, xóa và reset cần quyền riêng theo [hướng dẫn API](final-api/README.md). T2 không cần gửi thư. Để thử reset, cài Composer và cấu hình [SMTP](docs/SMTP.md) cho hộp thư thử được phép. #61 và #63 chưa nằm trong snapshot này. Release #59 được theo dõi riêng.
 
 Dùng PowerShell trên Windows hoặc Bash trên Ubuntu/WSL. Cài Git trước, rồi chạy cả hai terminal trong cùng hệ điều hành. Với WSL, đặt repo trong thư mục home Linux.
 
@@ -14,6 +16,8 @@ cd mat3542_library_team_8_no_4
 git rev-parse HEAD
 git status --short
 ```
+
+Các lệnh trên lấy dev hiện hành. Để lặp lại đúng mã ứng dụng của lần hậu kiểm này trên clone sạch, dùng `git switch --detach 90710ca5d63b45ed84be62de521902e6fd4abb20`. Để kiểm tra cả tài liệu #51, dùng SHA của PR được ghi trong [checkpoint](https://github.com/nguyenthihuyenlinh236/mat3542_library_team_8_no_4/pull/51). Ghi lại HEAD sau khi chọn phiên bản.
 
 1. [Chọn và kiểm tra runtime](docs/RUNTIME.md) PHP 8.6.x, Node 26.x và MySQL 8.4.x. Vue 3.5.47 được cài từ lockfile. Giữ php.ini thực tế có các extension của máy.
 2. **Terminal 1, từ gốc repo** — [Tạo DB thử, nạp SQL, cấp quyền, kiểm tra PDO và chạy PHP](final-api/README.md). Chỉ chạy SQL trên DB trống dùng một lần. Dùng tài khoản ứng dụng riêng.
@@ -31,7 +35,7 @@ npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 
 Mở [trang đăng nhập](http://127.0.0.1:5173/login). Dùng hai cặp **demo Admin và User** ở [dòng 14–15 của seed](database/seed.sql#L14-L15), chỉ dùng trong DB thử. Thử từng vai trò, tải lại Home, mở menu, đăng xuất và kiểm tra URL được bảo vệ quay về Login. Dừng từng server bằng Ctrl+C.
 
-Để trống `VITE_API_BASE_URL` khi chạy local. Với hostname trên, API là `http://127.0.0.1:8000/app/controller/`. Nếu dùng `localhost`, dùng đồng thời cho hai server và trình duyệt. [Client](final-frontend/src/services/api.js) kiểm tra hostname và giao thức. Cấu hình sai có thể làm mất cookie. Không đưa bí mật vào biến `VITE_*`.
+Để trống `VITE_API_BASE_URL` khi chạy local. Với hostname trên, API là `http://127.0.0.1:8000/app/controller/`. Nếu dùng `localhost`, dùng đồng thời cho hai server và trình duyệt. [Client](final-frontend/src/services/api.js) kiểm tra hostname và giao thức. Cấu hình sai có thể làm mất cookie. Nếu đổi cổng PHP sang 8014, đặt `VITE_API_BASE_URL=http://127.0.0.1:8014/app/controller/` trong môi trường của Vite trước khi khởi động. Nếu đổi cổng Vue, cập nhật `CORS_ALLOWED_ORIGINS` bên PHP theo đúng origin mới và khởi động lại cả hai. Không đưa bí mật vào biến `VITE_*`.
 
 ## Bằng chứng và giới hạn
 

@@ -68,6 +68,28 @@ exit
 
 Không chạy PHP bằng root. [Auth](app/model/auth.php) chỉ ghi users.last_login. [Thể loại](app/model/categories.php) đọc categories và books, thêm và xóa trên categories. [Lịch sử](app/model/ledger_history.php) đọc book_transactions, books, users và categories. Chỉ cấp INSERT trên categories cho No3. Nếu tài khoản đã có quyền G1 cũ, chạy riêng lệnh GRANT cho categories ở trên rồi kiểm tra SHOW GRANTS. Không cấp DDL hoặc quyền toàn schema. Quyền này chỉ dành cho demo T2.
 
+### Quyền ngoài T2 trên dev 90710ca
+
+Không chạy cả nhóm lệnh sau cho demo T2. Nếu thử riêng một thao tác trên DB dùng một lần, quản trị viên chỉ cấp phần tương ứng ngoài quyền G1. Dùng đúng account và host ở trên, kiểm tra SHOW GRANTS, thu hồi phần bổ sung sau test. Tránh chạy đồng thời các test làm thay đổi cùng bộ seed.
+
+| Thao tác | Quyền tăng thêm |
+|---|---|
+| [No8](app/model/users.php) danh sách, lọc | Không cần thêm |
+| Khóa và mở khóa | `GRANT UPDATE(status) ON library_t2.users TO 'library_t2_app'@'127.0.0.1';` |
+| Xóa có điều kiện | `DELETE` trên users. Giữ SELECT trên book_transactions để chặn bạn đọc có lịch sử. Chỉ thử trên DB riêng và thư mục avatar thử có quyền ghi. |
+| [Quên mật khẩu](app/model/forgot.php) | `UPDATE(reset_requested, reset_requested_at)` trên users |
+| Admin reset | `UPDATE(password, reset_requested, reset_requested_at)` trên users. Cần [Composer](../docs/RUNTIME.md) và [SMTP](../docs/SMTP.md). Không dùng hộp thư cá nhân khi chưa được phép. |
+
+**Đọc có khóa.** MySQL 8.4 yêu cầu SELECT và ít nhất một trong UPDATE, DELETE hoặc LOCK TABLES để dùng SELECT … FOR UPDATE. Trên DB thử 8.4.13, quyền UPDATE(last_login) sẵn có đủ cho câu khóa users của No8. Kiểm tra khóa bằng phiên ứng dụng trong transaction ngắn.
+
+```sql
+START TRANSACTION;
+SELECT id FROM users WHERE id = 1 FOR UPDATE;
+ROLLBACK;
+```
+
+[No11](app/model/lend.php) khóa thêm books. SELECT đơn thuần trên books trả 1142. Đối chứng trên sandbox, cấp tạm `UPDATE(quantity)` trên books cho phép khóa rồi đã thu hồi. Quyền đó cũng cho phép sửa số lượng. Không thêm mặc định vào T2. No11 còn đọc loan_rules và ghi INSERT vào book_transactions. Cần duyệt quyền riêng trước triển khai. Không chạy [lend_http.php](tests/lend_http.php) nếu chưa xác minh DB fixture web026_test trùng endpoint PHP con 127.0.0.1:3306, tài khoản thử tường minh và PHP CLI có cURL. Xem blocker [#59](https://github.com/nguyenthihuyenlinh236/mat3542_library_team_8_no_4/pull/59).
+
 ## 3. Cấu hình môi trường cho tiến trình PHP
 
 [db.php](app/common/db.php) đọc getenv(). [.env.example](.env.example) chỉ mô tả tên biến. PHP không tự nạp file này. Dùng terminal riêng, không bật ghi phiên hoặc shell tracing. Mật khẩu DB khác mật khẩu demo.
