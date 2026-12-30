@@ -85,10 +85,12 @@ bước nhập, giữ giá trị. 403 CSRF giữ bước xác nhận/thông báo
 chung xử lý. Nút bị khóa khi gửi, không retry ghi tự động.
 
 `components/CategoryForm.vue` nhận `v-model` (code/name/sort_order), `errors`,
-`busy` và phát `submit`; component không tự gọi API, có thể dùng lại cho #18.
-`CategoryCreateView.vue` giữ state ba bước trong bộ nhớ, dùng snapshot PHP
+`busy` và phát `submit`; component không tự gọi API.
+`CategoryEditorView.vue` giữ state ba bước trong bộ nhớ, dùng snapshot PHP
 đã chuẩn hóa để xác nhận/lưu, không lưu form vào localStorage.
 
-PR #47 và #40 chưa tích hợp thì chỉ báo dependency, không nghiệm thu protected
-form/UI hoặc Vue → PHP → MySQL bằng build/model test. Dependency xếp chồng
-được nêu trong PR #17; không báo phần kế thừa #16 là đã merge.
+## Sửa thể loại — WEB-018
+
+Liên kết **Sửa** trong danh sách mở `/admin/categories/:id/edit`. Cùng
+AdminLayout và form ba bước với #17, nhưng tải giá trị theo ID, xác nhận rồi
+gửi `action=update`. ID sai hoặc bản ghi không còn tồn tại thì quay về danh sách.

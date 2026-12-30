@@ -20,7 +20,8 @@ export default createRouter({
       component: AdminLayout,
       children: [
         { path: '', name: 'admin-categories', component: () => import('../views/CategoryListView.vue') },
-        { path: 'new', name: 'admin-category-create', component: () => import('../views/CategoryCreateView.vue') },
+        { path: 'new', name: 'admin-category-create', component: () => import('../views/CategoryEditorView.vue') },
+        { path: ':id/edit', name: 'admin-category-edit', component: () => import('../views/CategoryEditorView.vue'), props: true },
       ],
     },
     { path: '/admin/lend', name: 'admin-lend', component: () => import('../views/AdminLendView.vue') },

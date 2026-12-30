@@ -145,7 +145,7 @@ onUnmounted(() => {
               <td>{{ item.code }}</td><td>{{ item.name }}</td><td>{{ item.sort_order }}</td><td>{{ item.book_count }}</td>
               <td class="actions">
                 <button :disabled="busy" :aria-label="'Xóa thể loại ' + item.code" @click="remove(item)">Xóa</button>
-                <RouterLink v-if="router.hasRoute('admin-category-edit')" :to="{ name: 'admin-category-edit', params: { id: item.id } }">Sửa</RouterLink>
+                <RouterLink :to="{ name: 'admin-category-edit', params: { id: item.id } }" :aria-label="'Sửa thể loại ' + item.code">Sửa</RouterLink>
               </td>
             </tr>
             <tr v-if="!items.length"><td colspan="6">Không tìm thấy thể loại.</td></tr>
