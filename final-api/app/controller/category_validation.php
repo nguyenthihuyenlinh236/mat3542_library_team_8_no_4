@@ -9,7 +9,7 @@ const CATEGORY_DUPLICATE_ERRORS = [
 ];
 
 // Shared field rules for category forms; uniqueness is checked against MySQL
-// by the controller, including again on the final create request.
+// by the controller, including again on the final create or update request.
 function validate_category_fields(array $input): array
 {
     $errors = [];

@@ -58,7 +58,6 @@ closed; do not remove the auth requirement to test or demonstrate the page.
   deleted, 404 if missing, 409 with “Thể loại đang có sách, không thể xóa.”
   if the books FK restricts deletion. The database enforces the check
   atomically, including concurrent book creation.
-- Detail/update are not implemented. Creation is provided by WEB-017 below.
 
 Model integration checks use a disposable MySQL database with the six-table
 schema already imported. Set `WEB016_TEST_DSN`, `WEB016_TEST_USER`, and
@@ -84,10 +83,9 @@ HTTP/UI integration. Never point it at a database used by the team.
   precheck is caught by MySQL UNIQUE and returned as 409 with the relevant
   `errors.code` or `errors.name`. Other database errors are not swallowed.
 - `category_validation.php` exposes `validate_category_fields(array)` for
-  reuse by the future edit form: uppercase ASCII letters/digits, max 10;
+  both create and edit: uppercase ASCII letters/digits, max 10;
   name max 50 Unicode characters; integer order 0–999. It returns normalized
   fields or throws an ApiException with field errors; it never writes.
-  Edit-specific ID exclusion/update are not implemented in WEB-017.
 
 For independent validation/create model checks on a disposable schema, set
 `WEB017_TEST_DSN`, `WEB017_TEST_USER`, `WEB017_TEST_PASSWORD` outside source:
@@ -97,5 +95,18 @@ php -c runtime/php.ini final-api/tests/category_create.php
 ```
 
 These transaction/rollback tests do not prove Admin/CSRF or protected HTTP/UI.
-The branch inherits the explicit WEB-016/PR #47 checkpoint; it is not evidence
-that #47 or Auth #40 has been merged into dev.
+
+## Edit category — WEB-018
+
+- `GET categories.php?id=123`: returns `id,code,name,sort_order`, or 404 for a missing row.
+- `POST categories.php?action=validate` with `{id,code,name,sort_order}`:
+  checks the selected row and returns normalized fields without writing. The
+  duplicate check ignores only that row; validation without `id` remains the
+  create flow.
+- `POST categories.php?action=update` with the same fields: validates again,
+  updates by ID, and returns 200 with the ID and normalized fields, even if
+  unchanged. Invalid IDs return 422; missing or deleted rows return 404.
+  Duplicate fields return 422, or 409 if MySQL UNIQUE detects a concurrent write.
+- The endpoint requires Admin; POST actions also require CSRF. The application
+  database account needs UPDATE on `categories(code,name,sort_order)` in addition
+  to its existing privileges.

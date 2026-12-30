@@ -1,0 +1,121 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/../common/upload.php';
+
+final class BookModel
+{
+    public function __construct(private PDO $db) {}
+
+    public function search(?int $categoryId, string $keyword, array $availability, array $pagination): array
+    {
+        $conditions = [];
+        $params = [];
+        if ($categoryId !== null) {
+            $conditions[] = 'b.category_id = ?';
+            $params[] = $categoryId;
+        }
+        if ($keyword !== '') {
+            $pattern = '%' . strtr($keyword, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+            $conditions[] = "(b.name LIKE ? ESCAPE '!' OR b.author LIKE ? ESCAPE '!' OR b.isbn LIKE ? ESCAPE '!'
+                OR b.publisher LIKE ? ESCAPE '!')";
+            array_push($params, $pattern, $pattern, $pattern, $pattern);
+        }
+        $where = $conditions ? ' WHERE ' . implode(' AND ', $conditions) : '';
+        $stockFilter = match ($availability) {
+            ['available'] => ' WHERE available_quantity > 0',
+            ['unavailable'] => ' WHERE available_quantity = 0',
+            default => '',
+        };
+
+        // The total and page use the same statement snapshot and stock formula.
+        // The left join retains the total even when the requested page is empty.
+        $statement = $this->db->prepare(
+            "WITH inventory AS (
+                SELECT b.id, b.category_id, b.name, b.author, b.isbn, b.shelf, b.cover, b.quantity,
+                    c.name AS category_name,
+                    (SELECT COUNT(*) FROM book_transactions t
+                        WHERE t.book_id = b.id AND t.return_actual_date IS NULL) AS borrowed_quantity
+                FROM books b JOIN categories c ON c.id = b.category_id $where
+            ), stock AS (
+                SELECT inventory.*, CAST(quantity AS SIGNED) - borrowed_quantity AS available_quantity
+                FROM inventory
+            ), matches AS (SELECT * FROM stock $stockFilter)
+            SELECT book_page.*, totals.total
+            FROM (SELECT COUNT(*) AS total FROM matches) totals
+            LEFT JOIN (SELECT * FROM matches ORDER BY id DESC LIMIT ? OFFSET ?) book_page ON TRUE
+            ORDER BY book_page.id DESC"
+        );
+        foreach ($params as $index => $value) {
+            $statement->bindValue($index + 1, $value, is_int($value) ? PDO::PARAM_INT : PDO::PARAM_STR);
+        }
+        $statement->bindValue(count($params) + 1, $pagination['per_page'], PDO::PARAM_INT);
+        $statement->bindValue(count($params) + 2, $pagination['offset'], PDO::PARAM_INT);
+        $statement->execute();
+
+        $items = [];
+        $total = 0;
+        while ($row = $statement->fetch()) {
+            $total = (int) $row['total'];
+            if ($row['id'] !== null) {
+                unset($row['total']);
+                $items[] = $row;
+            }
+        }
+        return [
+            'items' => $items,
+            'pagination' => [
+                'page' => $pagination['page'],
+                'per_page' => $pagination['per_page'],
+                'total' => $total,
+                'total_pages' => max(1, (int) ceil($total / $pagination['per_page'])),
+            ],
+            'categories' => $this->db->query('SELECT id, name FROM categories ORDER BY sort_order, name, id')->fetchAll(),
+        ];
+    }
+
+    public function delete(int $id): void
+    {
+        $this->db->beginTransaction();
+        try {
+            // Lend locks user then book. Deletion locks only the book, never a user.
+            $book = $this->db->prepare('SELECT cover FROM books WHERE id = ? FOR UPDATE');
+            $book->execute([$id]);
+            $cover = $book->fetchColumn();
+            if ($cover === false) {
+                throw new ApiException(404, 'Không tìm thấy sách.');
+            }
+            $history = $this->db->prepare('SELECT 1 FROM book_transactions WHERE book_id = ? LIMIT 1');
+            $history->execute([$id]);
+            if ($history->fetchColumn() !== false) {
+                throw self::hasHistory();
+            }
+            // The foreign key still enforces RESTRICT at DELETE time.
+            $delete = $this->db->prepare('DELETE FROM books WHERE id = ?');
+            $delete->execute([$id]);
+            if (!$this->db->commit()) {
+                throw new RuntimeException('Book deletion commit failed');
+            }
+        } catch (Throwable $failure) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            if ($failure instanceof PDOException && (int) ($failure->errorInfo[1] ?? 0) === 1451) {
+                throw self::hasHistory();
+            }
+            throw $failure;
+        }
+        if ($cover !== '') {
+            try {
+                remove_uploaded_image($cover, 'cover');
+            } catch (UploadFailure) {
+                error_log('WEB-019 cover cleanup failed after deletion for book ' . $id);
+            }
+        }
+    }
+
+    private static function hasHistory(): ApiException
+    {
+        return new ApiException(409, 'Sách đã có lịch sử mượn, không thể xóa.');
+    }
+}
