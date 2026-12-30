@@ -18,6 +18,13 @@ export default createRouter({
     { path: '/admin', name: 'admin', component: AdminHome },
     { path: '/user', name: 'user', component: UserHome },
     {
+      path: '/admin/users',
+      component: AdminLayout,
+      children: [
+        { path: '', name: 'admin-users', component: () => import('../views/AdminUsers.vue') },
+      ],
+    },
+    {
       path: '/admin/categories',
       component: AdminLayout,
       children: [
