@@ -150,7 +150,7 @@ const appliedFilterSummary = computed(() => [
 ].join(' · '))
 const summaryLocation = computed(() => ({
   name: 'admin-loan-history',
-  query: routeQuery(readRouteFilters(), readRouteGroup()),
+  query: routeQuery(appliedFilters.value || readRouteFilters(), readRouteGroup()),
 }))
 
 function queryString(value, fallback) {
@@ -221,11 +221,11 @@ async function loadSummaryFromRoute(requestFilters, requestGroup) {
     if (requestId === summaryRequestId) {
       items.value = result.data.items
       resultCount.value = result.data.count
-      if (result.data.filters) {
-        if (!filters.borrowed_from && result.data.filters.borrowed_from) filters.borrowed_from = result.data.filters.borrowed_from
-        if (!filters.borrowed_to && result.data.filters.borrowed_to) filters.borrowed_to = result.data.filters.borrowed_to
-        appliedFilters.value = { ...requestFilters, ...result.data.filters }
-      }
+      const resolvedFrom = result.data.borrowed_from || requestFilters.borrowed_from
+      const resolvedTo = result.data.borrowed_to || requestFilters.borrowed_to
+      if (!filters.borrowed_from && resolvedFrom) filters.borrowed_from = resolvedFrom
+      if (!filters.borrowed_to && resolvedTo) filters.borrowed_to = resolvedTo
+      appliedFilters.value = { ...requestFilters, borrowed_from: resolvedFrom, borrowed_to: resolvedTo }
       summaryLoaded.value = true
     }
   } catch (cause) {
@@ -259,11 +259,11 @@ async function loadDetailFromRoute(requestFilters, requestGroup) {
     if (requestId === detailRequestId) {
       detailItems.value = result.data.items
       detailCount.value = result.data.count
-      if (result.data.filters) {
-        if (!filters.borrowed_from && result.data.filters.borrowed_from) filters.borrowed_from = result.data.filters.borrowed_from
-        if (!filters.borrowed_to && result.data.filters.borrowed_to) filters.borrowed_to = result.data.filters.borrowed_to
-        appliedFilters.value = { ...requestFilters, ...result.data.filters }
-      }
+      const resolvedFrom = result.data.borrowed_from || requestFilters.borrowed_from
+      const resolvedTo = result.data.borrowed_to || requestFilters.borrowed_to
+      if (!filters.borrowed_from && resolvedFrom) filters.borrowed_from = resolvedFrom
+      if (!filters.borrowed_to && resolvedTo) filters.borrowed_to = resolvedTo
+      appliedFilters.value = { ...requestFilters, borrowed_from: resolvedFrom, borrowed_to: resolvedTo }
       detailLoaded.value = true
     }
   } catch (cause) {
