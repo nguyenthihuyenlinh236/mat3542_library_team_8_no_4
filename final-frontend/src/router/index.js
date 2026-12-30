@@ -22,6 +22,7 @@ export default createRouter({
       component: AdminLayout,
       children: [
         { path: '', name: 'admin-users', component: () => import('../views/AdminUsers.vue') },
+        { path: 'new', name: 'admin-user-create', component: () => import('../views/AdminReaderCreate.vue') },
       ],
     },
     {
