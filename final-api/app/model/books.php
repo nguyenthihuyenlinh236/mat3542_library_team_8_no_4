@@ -87,44 +87,127 @@ final class BookModel
         return $name === false ? null : $name;
     }
 
-    public function isbnExists(string $isbn): bool
+    public function isbnExists(string $isbn, ?int $exceptId): bool
     {
-        $query = $this->db->prepare('SELECT 1 FROM books WHERE isbn = ?');
-        $query->execute([$isbn]);
+        $query = $this->db->prepare('SELECT 1 FROM books WHERE isbn = ?' . ($exceptId === null ? '' : ' AND id <> ?'));
+        $query->execute($exceptId === null ? [$isbn] : [$isbn, $exceptId]);
         return $query->fetchColumn() !== false;
+    }
+
+    public function find(int $id): array
+    {
+        $query = $this->db->prepare(
+            'SELECT id, category_id, isbn, name, author, publisher, publish_year, shelf, quantity, cover, description
+             FROM books WHERE id = ?'
+        );
+        $query->execute([$id]);
+        return $query->fetch() ?: throw new ApiException(404, 'Không tìm thấy sách.');
+    }
+
+    public function requireQuantity(int $id, int $quantity): void
+    {
+        $query = $this->db->prepare('SELECT COUNT(*) FROM book_transactions WHERE book_id = ? AND return_actual_date IS NULL');
+        $query->execute([$id]);
+        $borrowed = (int) $query->fetchColumn();
+        if ($quantity < $borrowed) {
+            throw new ApiException(422, 'Vui lòng kiểm tra dữ liệu.', [
+                'quantity' => "Đang có $borrowed cuốn được mượn, số lượng không được nhỏ hơn $borrowed.",
+            ]);
+        }
     }
 
     public function create(array $values, ?array $cover): int
     {
         $id = save_image_upload($cover, 'cover', null, function (?string $basename) use ($values): ?int {
             $this->db->beginTransaction();
-            try {
-                // InnoDB rechecks/locks the parent and enforces ISBN uniqueness at INSERT.
-                $insert = $this->db->prepare(
-                    'INSERT INTO books (category_id, isbn, name, author, publisher, publish_year, shelf, quantity, cover, description)
-                     VALUES (:category_id, :isbn, :name, :author, :publisher, :publish_year, :shelf, :quantity, :cover, :description)'
-                );
-                $insert->execute($values + ['cover' => $basename ?? '']);
-                $id = (int) $this->db->lastInsertId();
-            } catch (Throwable $error) {
-                if ($this->db->inTransaction()) {
-                    $this->db->rollBack();
-                }
-                throw $error;
-            }
-
-            try {
-                return $this->db->commit() ? $id : null;
-            } catch (PDOException) {
-                // An uncertain commit must not cause the helper to unlink a referenced image.
-                return null;
-            }
+            return $this->writeBook(
+                'INSERT INTO books (category_id, isbn, name, author, publisher, publish_year, shelf, quantity, cover, description)
+                 VALUES (:category_id, :isbn, :name, :author, :publisher, :publish_year, :shelf, :quantity, :cover, :description)',
+                $values + ['cover' => $basename ?? ''],
+            );
         });
+        return $this->confirmedBookId($id);
+    }
+
+    public function update(int $id, array $values, ?array $cover): void
+    {
+        $this->db->beginTransaction();
+        $replacement = null;
+        try {
+            // Same book lock as lending. Do not take a user lock or open a
+            // consistent-read snapshot before obtaining the book lock.
+            $oldCover = $this->lockCover($id);
+            $this->requireQuantity($id, $values['quantity']);
+            // Keep both names if commit is uncertain. Only this method knows
+            // when it is safe to remove the superseded cover.
+            $savedId = save_image_upload($cover, 'cover', null,
+                function (?string $basename) use ($id, $values, $oldCover, &$replacement): ?int {
+                    $replacement = $basename;
+                    return $this->writeBook(
+                        'UPDATE books SET category_id = :category_id, isbn = :isbn, name = :name, author = :author,
+                         publisher = :publisher, publish_year = :publish_year, shelf = :shelf, quantity = :quantity,
+                         cover = :cover, description = :description WHERE id = :id',
+                        $values + ['id' => $id, 'cover' => $basename ?? $oldCover],
+                        $id,
+                    );
+                });
+        } catch (Throwable $error) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $error;
+        }
+        $this->confirmedBookId($savedId);
+        if ($replacement !== null && $oldCover !== '' && $oldCover !== $replacement) {
+            $this->cleanupCover($id, $oldCover);
+        }
+    }
+
+    private function writeBook(string $sql, array $params, ?int $id = null): ?int
+    {
+        try {
+            // InnoDB enforces the category FK and ISBN UNIQUE at the write.
+            $statement = $this->db->prepare($sql);
+            $statement->execute($params);
+            $id ??= (int) $this->db->lastInsertId();
+        } catch (Throwable $error) {
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+            throw $error;
+        }
+        try {
+            return $this->db->commit() ? $id : null;
+        } catch (PDOException) {
+            // Do not ask the helper to unlink a possibly committed new file.
+            return null;
+        }
+    }
+
+    private function confirmedBookId(?int $id): int
+    {
         if ($id === null) {
-            error_log('WEB-020 commit unconfirmed, reconcile book and cover');
+            error_log('Book commit unconfirmed, reconcile book and cover');
             throw new ApiException(500, 'Chưa xác minh được kết quả lưu. Hãy kiểm tra trước khi thử lại.');
         }
         return $id;
+    }
+
+    private function lockCover(int $id): string
+    {
+        $query = $this->db->prepare('SELECT cover FROM books WHERE id = ? FOR UPDATE');
+        $query->execute([$id]);
+        $cover = $query->fetchColumn();
+        return $cover === false ? throw new ApiException(404, 'Không tìm thấy sách.') : $cover;
+    }
+
+    private function cleanupCover(int $id, string $cover): void
+    {
+        try {
+            remove_uploaded_image($cover, 'cover');
+        } catch (UploadFailure) {
+            error_log('Cover cleanup failed after commit for book ' . $id);
+        }
     }
 
     public function delete(int $id): void
@@ -132,12 +215,7 @@ final class BookModel
         $this->db->beginTransaction();
         try {
             // Lend locks user then book. Deletion locks only the book, never a user.
-            $book = $this->db->prepare('SELECT cover FROM books WHERE id = ? FOR UPDATE');
-            $book->execute([$id]);
-            $cover = $book->fetchColumn();
-            if ($cover === false) {
-                throw new ApiException(404, 'Không tìm thấy sách.');
-            }
+            $cover = $this->lockCover($id);
             $history = $this->db->prepare('SELECT 1 FROM book_transactions WHERE book_id = ? LIMIT 1');
             $history->execute([$id]);
             if ($history->fetchColumn() !== false) {
@@ -159,11 +237,7 @@ final class BookModel
             throw $failure;
         }
         if ($cover !== '') {
-            try {
-                remove_uploaded_image($cover, 'cover');
-            } catch (UploadFailure) {
-                error_log('WEB-019 cover cleanup failed after deletion for book ' . $id);
-            }
+            $this->cleanupCover($id, $cover);
         }
     }
 
