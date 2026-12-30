@@ -1,5 +1,5 @@
 -- WEB-031 / SUB-02: run against an isolated schema seeded from schema.sql and seed.sql.
--- Optional: set @t4_book_id before sourcing to compare stock before/after the demo.
+-- Optional: set @t4_book_id before sourcing to compare stock and loan history during the demo.
 -- All violation counts should be zero. This script changes no application data.
 SET SESSION time_zone = '+07:00';
 SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;
@@ -32,7 +32,7 @@ WHERE b.id IS NULL OR u.id IS NULL OR lender.id IS NULL
    OR (t.return_admin_id IS NOT NULL AND receiver.id IS NULL)
 UNION ALL
 SELECT 'loan_dates_or_return_admin', COUNT(*) FROM book_transactions
-WHERE return_plan_date < borrowed_date OR return_actual_date < borrowed_date
+WHERE return_plan_date <= borrowed_date OR return_actual_date < borrowed_date
    OR (return_actual_date IS NULL) <> (return_admin_id IS NULL)
 UNION ALL
 SELECT 'cover_not_basename', COUNT(*) FROM books
@@ -53,5 +53,11 @@ FROM books b
 LEFT JOIN book_transactions t ON t.book_id = b.id AND t.return_actual_date IS NULL
 WHERE b.id = @t4_book_id
 GROUP BY b.id, b.quantity;
+
+SELECT id, borrowed_date, return_plan_date, return_actual_date,
+       renew_count, lend_admin_id, return_admin_id
+FROM book_transactions
+WHERE book_id = @t4_book_id
+ORDER BY id;
 
 COMMIT;
