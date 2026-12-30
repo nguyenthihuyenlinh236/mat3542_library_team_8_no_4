@@ -30,6 +30,13 @@ export default createRouter({
         { path: 'new', name: 'admin-category-create', component: () => import('../views/CategoryCreateView.vue') },
       ],
     },
+    {
+      path: '/admin/books',
+      component: AdminLayout,
+      children: [
+        { path: '', name: 'admin-books', component: () => import('../views/BookListView.vue') },
+      ],
+    },
     { path: '/admin/lend', name: 'admin-lend', component: () => import('../views/AdminLendView.vue') },
     { path: '/admin/ledger-history', name: 'admin-loan-history', component: AdminLoanHistory },
     {
