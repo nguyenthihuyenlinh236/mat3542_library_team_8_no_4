@@ -70,8 +70,61 @@ final class BookModel
                 'total' => $total,
                 'total_pages' => max(1, (int) ceil($total / $pagination['per_page'])),
             ],
-            'categories' => $this->db->query('SELECT id, name FROM categories ORDER BY sort_order, name, id')->fetchAll(),
+            'categories' => $this->categories(),
         ];
+    }
+
+    public function categories(): array
+    {
+        return $this->db->query('SELECT id, name FROM categories ORDER BY sort_order, name, id')->fetchAll();
+    }
+
+    public function categoryName(int $id): ?string
+    {
+        $query = $this->db->prepare('SELECT name FROM categories WHERE id = ?');
+        $query->execute([$id]);
+        $name = $query->fetchColumn();
+        return $name === false ? null : $name;
+    }
+
+    public function isbnExists(string $isbn): bool
+    {
+        $query = $this->db->prepare('SELECT 1 FROM books WHERE isbn = ?');
+        $query->execute([$isbn]);
+        return $query->fetchColumn() !== false;
+    }
+
+    public function create(array $values, ?array $cover): int
+    {
+        $id = save_image_upload($cover, 'cover', null, function (?string $basename) use ($values): ?int {
+            $this->db->beginTransaction();
+            try {
+                // InnoDB rechecks/locks the parent and enforces ISBN uniqueness at INSERT.
+                $insert = $this->db->prepare(
+                    'INSERT INTO books (category_id, isbn, name, author, publisher, publish_year, shelf, quantity, cover, description)
+                     VALUES (:category_id, :isbn, :name, :author, :publisher, :publish_year, :shelf, :quantity, :cover, :description)'
+                );
+                $insert->execute($values + ['cover' => $basename ?? '']);
+                $id = (int) $this->db->lastInsertId();
+            } catch (Throwable $error) {
+                if ($this->db->inTransaction()) {
+                    $this->db->rollBack();
+                }
+                throw $error;
+            }
+
+            try {
+                return $this->db->commit() ? $id : null;
+            } catch (PDOException) {
+                // An uncertain commit must not cause the helper to unlink a referenced image.
+                return null;
+            }
+        });
+        if ($id === null) {
+            error_log('WEB-020 commit unconfirmed, reconcile book and cover');
+            throw new ApiException(500, 'Chưa xác minh được kết quả lưu. Hãy kiểm tra trước khi thử lại.');
+        }
+        return $id;
     }
 
     public function delete(int $id): void

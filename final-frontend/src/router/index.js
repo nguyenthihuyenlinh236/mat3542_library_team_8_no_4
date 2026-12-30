@@ -46,6 +46,7 @@ export default createRouter({
       component: AdminLayout,
       children: [
         { path: '', name: 'admin-books', component: () => import('../views/BookListView.vue') },
+        { path: 'new', name: 'admin-book-create', component: () => import('../views/BookCreateView.vue') },
       ],
     },
     { path: '/admin/lend', name: 'admin-lend', component: () => import('../views/AdminLendView.vue') },
