@@ -23,6 +23,13 @@ export default createRouter({
         { path: 'new', name: 'admin-category-create', component: () => import('../views/CategoryCreateView.vue') },
       ],
     },
+    {
+      path: '/admin/users/new',
+      component: AdminLayout,
+      children: [
+        { path: '', name: 'admin-user-create', component: () => import('../views/AdminReaderCreate.vue') },
+      ],
+    },
     { path: '/admin/lend', name: 'admin-lend', component: () => import('../views/AdminLendView.vue') },
     { path: '/admin/ledger-history', name: 'admin-loan-history', component: AdminLoanHistory },
     {
