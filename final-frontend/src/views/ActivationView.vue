@@ -4,7 +4,7 @@ const route = useRoute()
 </script>
 
 <template>
-  <main>
+  <article>
     <h1>KÍCH HOẠT EMAIL</h1>
     <template v-if="route.query.result === 'success'">
       <p>Kích hoạt tài khoản thành công. Bạn có thể đăng nhập.</p>
@@ -15,10 +15,10 @@ const route = useRoute()
       <RouterLink to="/register">Đăng ký</RouterLink>
     </template>
     <p v-else>Liên kết kích hoạt không hợp lệ hoặc đã được sử dụng.</p>
-  </main>
+  </article>
 </template>
 
 <style scoped>
-main { max-width: 34rem; margin: 4rem auto; padding: 2rem; border: 1px solid #bfd7ed; }
+article { max-width: 34rem; margin: 4rem auto; padding: 2rem; border: 1px solid #bfd7ed; }
 h1 { font-size: 1.25rem; color: #1a5f9e; }
 </style>

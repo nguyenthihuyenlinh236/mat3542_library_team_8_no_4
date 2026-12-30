@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../common/db.php';
+require_once __DIR__ . '/activation_urls.php';
 require_once __DIR__ . '/../../model/registration.php';
 
 header('Referrer-Policy: no-referrer');
@@ -9,10 +10,7 @@ header('Cache-Control: no-store');
 api_init();
 require_method(['GET']);
 $browser = str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'text/html');
-$origin = rtrim((string) getenv('PUBLIC_APP_URL'), '/');
-if ($browser && (!filter_var($origin, FILTER_VALIDATE_URL) || !in_array($origin, cors_allowed_origins(), true))) {
-    throw new ApiException(503, 'Chưa cấu hình trang kết quả kích hoạt.');
-}
+$origin = $browser ? activation_frontend() : null;
 $result = (new RegistrationModel(db()))->activate($_GET['token'] ?? null);
 if ($browser) {
     header('Location: ' . $origin . '/activate?result=' . $result, true, 303);

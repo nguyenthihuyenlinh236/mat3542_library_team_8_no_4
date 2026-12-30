@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../common/auth.php';
+require_once __DIR__ . '/activation_urls.php';
 require_once __DIR__ . '/../../model/registration.php';
 
 function registration_fields(#[SensitiveParameter] array $input, ?array $avatar): array
@@ -57,18 +58,6 @@ function registration_fields(#[SensitiveParameter] array $input, ?array $avatar)
     return [$email, $name, $password];
 }
 
-function activation_url(): string
-{
-    $base = rtrim((string) getenv('PUBLIC_API_BASE_URL'), '/');
-    $parts = parse_url($base);
-    $local = in_array($parts['host'] ?? '', ['localhost', '127.0.0.1', '[::1]'], true);
-    if (!filter_var($base, FILTER_VALIDATE_URL) || array_intersect(['query', 'fragment', 'user', 'pass'], array_keys($parts ?: []))
-        || !in_array($parts['scheme'] ?? '', $local ? ['http', 'https'] : ['https'], true)) {
-        throw new ApiException(503, 'Không gửi được email kích hoạt, vui lòng thử lại sau.');
-    }
-    return $base . '/user/activate.php';
-}
-
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
     api_init();
     require_method(['POST']);
@@ -98,6 +87,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
         json_response(true, 'Thông tin hợp lệ.', compact('email', 'name'));
     }
     try {
+        activation_frontend();
         $model->create($email, $name, $password, $avatar, activation_url());
     } catch (UploadFailure) {
         throw new ApiException(500, 'Không lưu được ảnh đại diện.');

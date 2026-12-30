@@ -49,14 +49,14 @@ final class RegistrationModel
         // Avoid bcrypt truncation for long multibyte passwords.
         $hash = password_hash($password, strlen($password) > 72 ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT);
         $token = bin2hex(random_bytes(32));
-        $accepted = false;
         $oldAvatar = '';
         $uncertain = false;
 
         // Pass no old basename: re-registration without a file must not inherit the old avatar.
         save_image_upload($avatar, 'avatar', null, function (?string $file) use (
-            $email, $name, $hash, $token, $activationUrl, &$accepted, &$oldAvatar, &$uncertain
+            $email, $name, $hash, $token, $activationUrl, &$oldAvatar, &$uncertain
         ): void {
+            $accepted = false;
             // Unique email arbitrates simultaneous inserts without locking an empty index gap.
             $this->db->exec('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
             $this->db->beginTransaction();
@@ -65,9 +65,9 @@ final class RegistrationModel
                 $insert = $this->db->prepare(
                     'INSERT INTO users (email, name, password, avatar, description, type, user_code,
                         status, activation_token, token_expired, reset_requested, reset_requested_at)
-                     VALUES (?, ?, ?, ?, "", 1, NULL, 0, ?, NOW() + INTERVAL 24 HOUR, 0, NULL)'
+                     VALUES (?, ?, ?, ?, ?, 1, NULL, 0, ?, NOW() + INTERVAL 24 HOUR, 0, NULL)'
                 );
-                $insert->execute([$email, $name, $hash, $file ?? '', $token]);
+                $insert->execute([$email, $name, $hash, $file ?? '', '', $token]);
                 send_mail($email, '[Quản lý thư viện] Kích hoạt tài khoản',
                     "Xin chào $name,\nBạn vừa đăng ký tài khoản bằng email này. Bấm vào liên kết sau để kích hoạt "
                     . "(hiệu lực 24 giờ; quá hạn tài khoản sẽ bị xóa):\n$activationUrl?token=$token\n"

@@ -64,7 +64,7 @@ onMounted(checkSession)
 </script>
 
 <template>
-  <main :aria-busy="busy">
+  <article :aria-busy="busy">
     <h1>ĐĂNG KÝ TÀI KHOẢN</h1>
     <p v-if="message" role="alert">{{ message }}</p>
     <button v-if="!step && !busy" @click="checkSession">Thử lại</button>
@@ -100,11 +100,11 @@ onMounted(checkSession)
       <p>Đăng ký thành công. Email kích hoạt đã được gửi tới {{ summary.email }}. Vui lòng bấm vào liên kết trong email trong vòng 24 giờ.</p>
     </section>
     <RouterLink to="/login">Đến trang đăng nhập</RouterLink>
-  </main>
+  </article>
 </template>
 
 <style scoped>
-main { max-width: 32rem; margin: 2rem auto; padding: 1.5rem; border: 1px solid #bfd7ed; overflow-wrap: anywhere; }
+article { max-width: 32rem; margin: 2rem auto; padding: 1.5rem; border: 1px solid #bfd7ed; overflow-wrap: anywhere; }
 h1, h2 { color: #1a5f9e; font-size: 1.2rem; }
 h2 { font-size: 1rem; }
 fieldset { border: 0; padding: 0; min-width: 0; }
