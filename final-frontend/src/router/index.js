@@ -13,21 +13,24 @@ export default createRouter({
     { path: '/', redirect: '/login' },
     { path: '/login', name: 'login', component: LoginView },
     { path: '/forgot-password', name: 'forgot-password', component: () => import('../views/ForgotPasswordView.vue') },
+    { path: '/register', name: 'register', component: () => import('../views/RegisterView.vue') },
+    { path: '/activate', name: 'activate', component: () => import('../views/ActivationView.vue') },
     { path: '/admin', name: 'admin', component: AdminHome },
     { path: '/user', name: 'user', component: UserHome },
+    {
+      path: '/admin/users',
+      component: AdminLayout,
+      children: [
+        { path: '', name: 'admin-users', component: () => import('../views/AdminUsers.vue') },
+        { path: 'new', name: 'admin-user-create', component: () => import('../views/AdminReaderCreate.vue') },
+      ],
+    },
     {
       path: '/admin/categories',
       component: AdminLayout,
       children: [
         { path: '', name: 'admin-categories', component: () => import('../views/CategoryListView.vue') },
         { path: 'new', name: 'admin-category-create', component: () => import('../views/CategoryCreateView.vue') },
-      ],
-    },
-    {
-      path: '/admin/users/new',
-      component: AdminLayout,
-      children: [
-        { path: '', name: 'admin-user-create', component: () => import('../views/AdminReaderCreate.vue') },
       ],
     },
     { path: '/admin/lend', name: 'admin-lend', component: () => import('../views/AdminLendView.vue') },
