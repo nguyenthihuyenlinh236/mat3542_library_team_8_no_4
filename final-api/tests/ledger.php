@@ -173,21 +173,25 @@ assert_true(count($byEmail['items']) > 0, 'Filter by user email must return matc
 
 // Blocked renew: already returned (tx1), overdue (tx3), max_renew reached (tx0), wrong expectedUserId (403)
 foreach ([[$tx1, 422, 'returned'], [$tx3, 422, 'overdue'], [$tx0, 422, 'max_renew']] as [$badId, $code, $label]) {
+    $before = $pdo->query("SELECT return_plan_date, renew_count FROM book_transactions WHERE id = {$badId}")->fetch(PDO::FETCH_ASSOC);
     $threw = false;
     try {
         ledger_renew($pdo, $badId);
     } catch (ApiException $e) {
         $threw = $e->status === $code;
     }
-    assert_true($threw, "Renew must be blocked for {$label}");
+    $after = $pdo->query("SELECT return_plan_date, renew_count FROM book_transactions WHERE id = {$badId}")->fetch(PDO::FETCH_ASSOC);
+    assert_true($threw && $before === $after, "Renew must be blocked and DB unchanged for {$label}");
 }
+$beforeTx0 = $pdo->query("SELECT return_plan_date, renew_count FROM book_transactions WHERE id = {$tx0}")->fetch(PDO::FETCH_ASSOC);
 $threwUser = false;
 try {
     ledger_renew($pdo, $tx0, 9999);
 } catch (ApiException $e) {
     $threwUser = $e->status === 403;
 }
-assert_true($threwUser, 'Wrong expectedUserId must throw 403');
+$afterTx0 = $pdo->query("SELECT return_plan_date, renew_count FROM book_transactions WHERE id = {$tx0}")->fetch(PDO::FETCH_ASSOC);
+assert_true($threwUser && $beforeTx0 === $afterTx0, 'Wrong expectedUserId must throw 403 and leave DB unchanged');
 
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
 $pdo->exec('DELETE FROM book_transactions WHERE user_id = 9501');
