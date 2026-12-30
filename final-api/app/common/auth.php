@@ -11,12 +11,13 @@ function start_auth_session(): void
         return;
     }
     $https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+    $secure = $https || filter_var(ini_get('session.cookie_secure'), FILTER_VALIDATE_BOOLEAN);
     if (!session_start([
         'use_strict_mode' => 1,
         'use_only_cookies' => 1,
         'cookie_path' => '/',
         'cookie_httponly' => true,
-        'cookie_secure' => $https,
+        'cookie_secure' => $secure,
         'cookie_samesite' => 'Lax',
     ])) {
         throw new RuntimeException('Không mở được phiên.');
