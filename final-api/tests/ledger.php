@@ -156,10 +156,38 @@ $runConcurrent = function (string $op, int $txId): array {
 
 [$r1, $r2] = $runConcurrent('renew', $tx0);
 assert_true(($r1 === 0 && $r2 === 2) || ($r1 === 2 && $r2 === 0), 'Exactly one worker must win concurrent renew');
+$tx0Row = $pdo->query("SELECT return_plan_date, renew_count FROM book_transactions WHERE id = {$tx0}")->fetch(PDO::FETCH_ASSOC);
+assert_true((int) $tx0Row['renew_count'] === 1 && $tx0Row['return_plan_date'] === loan_add_days($today, 7),
+    'Concurrent renew must update renew_count=1 and return_plan_date=+7 days exactly once');
 
 // Concurrent return on tx1 -> only 1 worker succeeds
 [$t1, $t2] = $runConcurrent('return', $tx1);
 assert_true(($t1 === 0 && $t2 === 2) || ($t1 === 2 && $t2 === 0), 'Exactly one worker must win concurrent return');
+$tx1Row = $pdo->query("SELECT return_actual_date, return_admin_id FROM book_transactions WHERE id = {$tx1}")->fetch(PDO::FETCH_ASSOC);
+assert_true($tx1Row['return_actual_date'] === $today && (int) $tx1Row['return_admin_id'] === 9501,
+    'Concurrent return must set return_actual_date and return_admin_id');
+
+// Filter by user email
+$byEmail = ledger_list($pdo, ['user_q' => 'sv9501@example.test', 'per_page' => 20]);
+assert_true(count($byEmail['items']) > 0, 'Filter by user email must return matching rows');
+
+// Blocked renew: already returned (tx1), overdue (tx3), max_renew reached (tx0), wrong expectedUserId (403)
+foreach ([[$tx1, 422, 'returned'], [$tx3, 422, 'overdue'], [$tx0, 422, 'max_renew']] as [$badId, $code, $label]) {
+    $threw = false;
+    try {
+        ledger_renew($pdo, $badId);
+    } catch (ApiException $e) {
+        $threw = $e->status === $code;
+    }
+    assert_true($threw, "Renew must be blocked for {$label}");
+}
+$threwUser = false;
+try {
+    ledger_renew($pdo, $tx0, 9999);
+} catch (ApiException $e) {
+    $threwUser = $e->status === 403;
+}
+assert_true($threwUser, 'Wrong expectedUserId must throw 403');
 
 $pdo->exec('SET FOREIGN_KEY_CHECKS = 0');
 $pdo->exec('DELETE FROM book_transactions WHERE user_id = 9501');

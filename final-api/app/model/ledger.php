@@ -63,9 +63,10 @@ function ledger_list(PDO $pdo, array $query): array
     }
     if ($userQ !== '') {
         $pat = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $userQ) . '%';
-        $where[] = "(u.name LIKE :user_name ESCAPE '!' OR u.user_code LIKE :user_code ESCAPE '!')";
+        $where[] = "(u.name LIKE :user_name ESCAPE '!' OR u.user_code LIKE :user_code ESCAPE '!' OR u.email LIKE :user_email ESCAPE '!')";
         $params['user_name'] = $pat;
         $params['user_code'] = $pat;
+        $params['user_email'] = $pat;
     }
     if ($from !== null) {
         $where[] = 'bt.borrowed_date >= :borrowed_from';
@@ -157,6 +158,7 @@ function ledger_list(PDO $pdo, array $query): array
             'status' => $st['status'],
             'overdue_days' => $st['overdue_days'],
             'late_days' => $st['late_days'],
+            'new_return_plan_date' => $canRenew ? loan_add_days($row['return_plan_date'], $rulesByType[$uType]['renew_days']) : null,
             'allowed_actions' => ['can_return' => $canReturn, 'can_renew' => $canRenew],
         ];
     }
