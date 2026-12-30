@@ -13,8 +13,17 @@ export default createRouter({
     { path: '/', redirect: '/login' },
     { path: '/login', name: 'login', component: LoginView },
     { path: '/forgot-password', name: 'forgot-password', component: () => import('../views/ForgotPasswordView.vue') },
+    { path: '/register', name: 'register', component: () => import('../views/RegisterView.vue') },
+    { path: '/activate', name: 'activate', component: () => import('../views/ActivationView.vue') },
     { path: '/admin', name: 'admin', component: AdminHome },
     { path: '/user', name: 'user', component: UserHome },
+    {
+      path: '/admin/users',
+      component: AdminLayout,
+      children: [
+        { path: '', name: 'admin-users', component: () => import('../views/AdminUsers.vue') },
+      ],
+    },
     {
       path: '/admin/categories',
       component: AdminLayout,
@@ -23,7 +32,14 @@ export default createRouter({
         { path: 'new', name: 'admin-category-create', component: () => import('../views/CategoryCreateView.vue') },
       ],
     },
-    { path: '/admin/ledger', name: 'admin-ledger', component: () => import('../views/AdminLedgerView.vue') },
+    {
+      path: '/admin/ledger',
+      component: AdminLayout,
+      children: [
+        { path: '', name: 'admin-ledger', component: () => import('../views/AdminLedgerView.vue') },
+      ],
+    },
+    { path: '/admin/lend', name: 'admin-lend', component: () => import('../views/AdminLendView.vue') },
     { path: '/admin/ledger-history', name: 'admin-loan-history', component: AdminLoanHistory },
     {
       path: '/admin/ledger-history/books/:bookId',

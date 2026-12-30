@@ -57,7 +57,7 @@ Trên máy đã có compiler/development headers phù hợp có thể dùng chú
     gcc-15-x86-64-linux-gnu cpp-15-x86-64-linux-gnu gcc-15-base libgcc-15-dev \
     binutils-x86-64-linux-gnu binutils-common libbinutils libsframe3 \
     libctf0 libctf-nobfd0 libgprofng0 libc6 libc6-dev linux-libc-dev libgcc-s1 \
-    make pkgconf-bin libpkgconf7 libssl-dev libssl3t64 libonig-dev libonig5 \
+    make pkgconf-bin libpkgconf7 libssl-dev libssl3t64 libonig-dev libonig5 libargon2-dev libargon2-1 \
     libisl23 libmpc3 libmpfr6 zlib1g zlib1g-dev libzstd1
   for package in *.deb; do dpkg-deb -x "$package" "$tools"; done
   # Sysroot riêng cần alias đường dẫn loader cho layout merged-/usr.
@@ -72,7 +72,9 @@ Trên máy đã có compiler/development headers phù hợp có thể dùng chú
   export LD_LIBRARY_PATH="$tools/usr/lib/x86_64-linux-gnu"
   export CC="$tools/usr/bin/x86_64-linux-gnu-gcc-15 --sysroot=$tools"
   export CPP="$CC -E"
-  export CFLAGS="-O2" LDFLAGS="--sysroot=$tools"
+  mkdir -p "$prefix/lib"
+  cp -L "$tools/usr/lib/x86_64-linux-gnu/libargon2.so.1" "$prefix/lib/"
+  export CFLAGS="-O2" LDFLAGS="--sysroot=$tools -Wl,-rpath,$prefix/lib"
   export PKG_CONFIG="$tools/usr/bin/pkgconf"
   export PKG_CONFIG_SYSROOT_DIR="$tools"
   export PKG_CONFIG_LIBDIR="$tools/usr/lib/x86_64-linux-gnu/pkgconfig:$tools/usr/share/pkgconfig"
@@ -80,11 +82,13 @@ Trên máy đã có compiler/development headers phù hợp có thể dùng chú
   ./configure --prefix="$prefix" --disable-all --enable-cli --disable-cgi --disable-phpdbg \
     --enable-session --enable-filter --enable-ctype --enable-tokenizer \
     --enable-fileinfo --enable-pdo --enable-mysqlnd --with-pdo-mysql=mysqlnd \
-    --enable-mbstring --with-openssl
+    --enable-mbstring --with-openssl --with-password-argon2
   make -j4
   make install
 )
 ```
+
+Đăng ký cần Argon2id cho mật khẩu Unicode vượt 72 byte. Với toolchain Debian/Ubuntu có sẵn, cài thêm `libargon2-dev` (kéo theo `libargon2-1`) rồi build lại PHP với cờ trên trong thư mục source sạch. Có thể dùng patch 8.6.x khác đã xác minh nguồn, thay đúng tên source, checksum và prefix. Với sysroot riêng, giữ bản libargon2.so.1 trong prefix như trên để binary tìm được thư viện ngay cả khi thoát subshell build. Không thể bật tính năng thiếu trong binary bằng php.ini. Dừng server cũ, kiểm tra đúng binary rồi dùng chính binary đó chạy API và kiểm thử.
 
 Đây là PHP CLI/dev server tối thiểu cho scope #3, không phải Apache/FPM deployment. Các extension yêu cầu được build vào binary, không thêm `extension=...` cho module đã static. JSON/hash/random thuộc core. `runtime/php.ini` đặt timezone, log lỗi, session và giới hạn upload; server public dùng HTTPS, cookie Secure và cấu hình production riêng. Không mở PHP built-in server ra mạng công cộng.
 
@@ -151,6 +155,9 @@ Từ root repo, dùng subshell để giữ PATH/PHPRC cũ khi thoát:
   set -eu
   . runtime/env.sh.example
   php -v
+  php --ini
+  php -r 'var_dump(password_algos(), defined("PASSWORD_ARGON2ID"));'
+  php -c runtime/php.ini final-api/tests/registration_password.php
   php -m
   php -r 'foreach (["pdo_mysql","mbstring","fileinfo","openssl","session"] as $m) { if (!extension_loaded($m)) { fwrite(STDERR, "$m missing\n"); exit(1); } } echo date_default_timezone_get(), "\n";'
   node -v
@@ -179,7 +186,7 @@ Pop-Location
 
 PHP lint và kiểm thử DB/API được chạy bởi workflow CI ở `../.github/workflows/ci.yml`. Workflow nạp schema/seed vào MySQL 8.4 service riêng của job; smoke và model test dùng tài khoản chỉ có quyền SELECT. HTTP auth test dùng tài khoản riêng có SELECT và chỉ được UPDATE cột `users.last_login`. Không thay DB service bằng DB cá nhân/production; `schema.sql` và `seed.sql` có lệnh DROP/TRUNCATE.
 
-CI kiểm tra PHP syntax, protocol tests/build Vue, cấu trúc schema, seed tổng hợp, helper PDO/API, model lịch sử mượn và HTTP auth/filter của lịch sử với dữ liệu tổng hợp. Đây không phải nghiệm thu UI trình duyệt hoặc toàn bộ luồng nghiệp vụ Vue → PHP → MySQL. Check GitHub chỉ được dùng cho branch protection sau khi đã chạy trên PR, xác minh tên check thực tế và được người có quyền cập nhật ruleset.
+CI chạy kiểm tra Argon2id và validate/create Unicode với SMTP tắt trên DB library_web014_test riêng (chỉ cấp SELECT, INSERT, UPDATE, DELETE trên users cho tài khoản đăng ký). CI kiểm tra PHP syntax, protocol tests/build Vue, cấu trúc schema, seed tổng hợp, helper PDO/API, model lịch sử mượn và HTTP auth/filter của lịch sử với dữ liệu tổng hợp. Đây không phải nghiệm thu UI trình duyệt hoặc toàn bộ luồng nghiệp vụ Vue → PHP → MySQL. Check GitHub chỉ được dùng cho branch protection sau khi đã chạy trên PR, xác minh tên check thực tế và được người có quyền cập nhật ruleset.
 
 Có thể chạy ứng dụng cục bộ bằng `php -c runtime/php.ini -S 127.0.0.1:8000 -t final-api` từ root repo sau khi cấu hình DB qua biến môi trường được bảo vệ. Dùng cùng hostname cho frontend/API, không trộn `localhost` và `127.0.0.1` với cookie SameSite=Lax. Không sửa starter trong `docs/final-api/`.
 
