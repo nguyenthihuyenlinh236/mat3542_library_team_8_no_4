@@ -15,7 +15,9 @@ Giữ JSON và helper của starter; các route dưới đây là hợp đồng 
 - GET categories.php {q,page,per_page} or id;
 - POST validate/create/update/delete {id?,code,name,sort_order};
 - GET books.php {category_id,q,availability[],page,per_page} or id;
+- GET books.php?action=categories returns `{id,name}[]` ordered by `sort_order`, then name and ID for the book form.
 - POST validate/create/update/delete (multipart where applicable) {id?,category_id,isbn,name,author,publisher,publish_year,shelf,quantity,cover?,description};
+- No6: `books.php?action=validate` and `action=create` accept multipart, require Admin and CSRF. Validate returns normalized fields and `category_name` without saving; create returns `{id}` (201). Missing category or existing ISBN during validation returns field error 422; a competing insert that wins the ISBN returns 409.
 - GET users.php {type,status,q,reset_requested,page,per_page} or id;
 - POST validate/create/update/lock/unlock/delete/reset {id?,name,type,user_code,email,password?,description,avatar?}; DTOs exclude password/token. GET lend.php action=readers/books/reader_summary {q,id?};
 - POST lend.php action=validate/create {user_id,book_id,return_plan_date,description?}, response transaction id and server dates. GET ledger.php {book_q,user_q,status[],overdue_band,borrowed_from,borrowed_to,page,per_page};

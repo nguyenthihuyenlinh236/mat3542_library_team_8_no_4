@@ -116,6 +116,7 @@ onUnmounted(() => {
   <section class="catalog" aria-labelledby="catalog-title" :aria-busy="busy">
     <div class="heading">
       <h1 id="catalog-title">SÁCH &gt; TÌM KIẾM</h1>
+      <RouterLink :to="{ name: 'admin-book-create' }">Thêm mới</RouterLink>
       <RouterLink to="/admin">Trở về trang chủ</RouterLink>
     </div>
     <form @submit.prevent="search">
