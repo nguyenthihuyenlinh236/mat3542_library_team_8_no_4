@@ -13,6 +13,8 @@ export default createRouter({
     { path: '/', redirect: '/login' },
     { path: '/login', name: 'login', component: LoginView },
     { path: '/forgot-password', name: 'forgot-password', component: () => import('../views/ForgotPasswordView.vue') },
+    { path: '/register', name: 'register', component: () => import('../views/RegisterView.vue') },
+    { path: '/activate', name: 'activate', component: () => import('../views/ActivationView.vue') },
     { path: '/admin', name: 'admin', component: AdminHome },
     { path: '/user', name: 'user', component: UserHome },
     {
@@ -20,6 +22,7 @@ export default createRouter({
       component: AdminLayout,
       children: [
         { path: '', name: 'admin-users', component: () => import('../views/AdminUsers.vue') },
+        { path: 'new', name: 'admin-user-create', component: () => import('../views/AdminReaderCreate.vue') },
       ],
     },
     {
@@ -27,10 +30,33 @@ export default createRouter({
       component: AdminLayout,
       children: [
         { path: '', name: 'admin-categories', component: () => import('../views/CategoryListView.vue') },
-        { path: 'new', name: 'admin-category-create', component: () => import('../views/CategoryCreateView.vue') },
+        { path: 'new', name: 'admin-category-create', component: () => import('../views/CategoryEditorView.vue') },
+        { path: ':id/edit', name: 'admin-category-edit', component: () => import('../views/CategoryEditorView.vue'), props: true },
       ],
     },
-    { path: '/admin/lend', name: 'admin-lend', component: () => import('../views/AdminLendView.vue') },
+    {
+      path: '/admin/ledger',
+      component: AdminLayout,
+      children: [
+        { path: '', name: 'admin-ledger', component: () => import('../views/AdminLedgerView.vue') },
+      ],
+    },
+    {
+      path: '/admin/books',
+      component: AdminLayout,
+      children: [
+        { path: '', name: 'admin-books', component: () => import('../views/BookListView.vue') },
+        { path: 'new', name: 'admin-book-create', component: () => import('../views/BookEditorView.vue') },
+        { path: ':id/edit', name: 'admin-book-edit', component: () => import('../views/BookEditorView.vue'), props: true },
+      ],
+    },
+    {
+      path: '/admin/lend',
+      component: AdminLayout,
+      children: [
+        { path: '', name: 'admin-lend', component: () => import('../views/AdminLendView.vue') },
+      ],
+    },
     { path: '/admin/ledger-history', name: 'admin-loan-history', component: AdminLoanHistory },
     {
       path: '/admin/ledger-history/books/:bookId',

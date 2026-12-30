@@ -68,7 +68,7 @@ exit
 
 Không chạy PHP bằng root. [Auth](app/model/auth.php) chỉ ghi users.last_login. [Thể loại](app/model/categories.php) đọc categories và books, thêm và xóa trên categories. [Lịch sử](app/model/ledger_history.php) đọc book_transactions, books, users và categories. Chỉ cấp INSERT trên categories cho No3. Nếu tài khoản đã có quyền G1 cũ, chạy riêng lệnh GRANT cho categories ở trên rồi kiểm tra SHOW GRANTS. Không cấp DDL hoặc quyền toàn schema. Quyền này chỉ dành cho demo T2.
 
-### Quyền ngoài T2 trên dev 90710ca
+### Quyền ngoài T2 trên dev 53abfab
 
 Không chạy cả nhóm lệnh sau cho demo T2. Nếu thử riêng một thao tác trên DB dùng một lần, quản trị viên chỉ cấp phần tương ứng ngoài quyền G1. Dùng đúng account và host ở trên, kiểm tra SHOW GRANTS, thu hồi phần bổ sung sau test. Tránh chạy đồng thời các test làm thay đổi cùng bộ seed.
 
@@ -80,6 +80,8 @@ Không chạy cả nhóm lệnh sau cho demo T2. Nếu thử riêng một thao t
 | [Quên mật khẩu](app/model/forgot.php) | `UPDATE(reset_requested, reset_requested_at)` trên users |
 | Admin reset | `UPDATE(password, reset_requested, reset_requested_at)` trên users. Cần [Composer](../docs/RUNTIME.md) và [SMTP](../docs/SMTP.md). Không dùng hộp thư cá nhân khi chưa được phép. |
 
+No9 thêm INSERT trên users. No14/15 cần INSERT, DELETE (thay pending quá hạn) và UPDATE(status, activation_token, token_expired) trên users. Xem [URL công khai và SMTP](../docs/WEB-014.md). Tách tài khoản theo phạm vi thử. T2 không cấp UPDATE categories của No4 hoặc quyền ghi sách, phiếu của các màn sau.
+
 **Đọc có khóa.** MySQL 8.4 yêu cầu SELECT và ít nhất một trong UPDATE, DELETE hoặc LOCK TABLES để dùng SELECT … FOR UPDATE. Trên DB thử 8.4.13, quyền UPDATE(last_login) sẵn có đủ cho câu khóa users của No8. Kiểm tra khóa bằng phiên ứng dụng trong transaction ngắn.
 
 ```sql
@@ -88,9 +90,13 @@ SELECT id FROM users WHERE id = 1 FOR UPDATE;
 ROLLBACK;
 ```
 
-[No11](app/model/lend.php) khóa thêm books. SELECT đơn thuần trên books trả 1142. Đối chứng trên sandbox, cấp tạm `UPDATE(quantity)` trên books cho phép khóa rồi đã thu hồi. Quyền đó cũng cho phép sửa số lượng. Không thêm mặc định vào T2. No11 còn đọc loan_rules và ghi INSERT vào book_transactions. Cần duyệt quyền riêng trước triển khai. Không chạy [lend_http.php](tests/lend_http.php) nếu chưa xác minh DB fixture web026_test trùng endpoint PHP con 127.0.0.1:3306, tài khoản thử tường minh và PHP CLI có cURL. Xem blocker [#59](https://github.com/nguyenthihuyenlinh236/mat3542_library_team_8_no_4/pull/59).
+[No11](app/model/lend.php) khóa thêm books. SELECT đơn thuần trên books trả 1142. Đối chứng trên sandbox, cấp tạm `UPDATE(quantity)` trên books cho phép khóa rồi đã thu hồi. Quyền đó cũng cho phép sửa số lượng. Không thêm mặc định vào T2. No11 còn đọc loan_rules và ghi INSERT vào book_transactions. Cần duyệt quyền riêng trước triển khai. Sau #67, xem [lend_http.php](tests/lend_http.php) để đặt WEB026_TEST_DSN và tài khoản thử đúng DB riêng. Đây là kiểm thử ngoài T2.
 
 ## 3. Cấu hình môi trường cho tiến trình PHP
+
+Khai báo từng origin Vue đúng scheme, host và cổng trong CORS_ALLOWED_ORIGINS, không dùng wildcard. [Client](../final-frontend/src/services/api.js) gửi cookie với credentials include và X-CSRF-Token từ phiên cho thao tác cần CSRF. Với HTTPS kể cả kết thúc TLS tại proxy, đặt `session.cookie_secure=1` trong ini của API. [Auth](app/common/auth.php) giữ cờ này hoặc bật khi nhận HTTPS trực tiếp, bỏ qua forwarded headers. HTTP local dùng Secure tắt. Giữ HttpOnly, SameSite=Lax và Path=/.
+
+Các biến DB và SMTP chỉ đặt cho backend. Không commit mật khẩu hoặc đưa chúng vào biến VITE_*.
 
 [db.php](app/common/db.php) đọc getenv(). [.env.example](.env.example) chỉ mô tả tên biến. PHP không tự nạp file này. Dùng terminal riêng, không bật ghi phiên hoặc shell tracing. Mật khẩu DB khác mật khẩu demo.
 
@@ -168,7 +174,6 @@ Mọi request tới `app/controller/categories.php` cần `require_admin()`. M�
   deleted, 404 if missing, 409 with “Thể loại đang có sách, không thể xóa.”
   if the books FK restricts deletion. The database enforces the check
   atomically, including concurrent book creation.
-- Detail/update are not implemented. Creation is provided by WEB-017 below.
 
 Model integration checks use a disposable MySQL database with the six-table
 schema already imported. Set `WEB016_TEST_DSN`, `WEB016_TEST_USER`, and
@@ -200,10 +205,9 @@ Riêng tài khoản model thử nghiệm cần SELECT, INSERT, DELETE trên cate
   precheck is caught by MySQL UNIQUE and returned as 409 with the relevant
   `errors.code` or `errors.name`. Other database errors are not swallowed.
 - `category_validation.php` exposes `validate_category_fields(array)` for
-  reuse by the future edit form: uppercase ASCII letters/digits, max 10;
+  both create and edit: uppercase ASCII letters/digits, max 10;
   name max 50 Unicode characters; integer order 0–999. It returns normalized
   fields or throws an ApiException with field errors; it never writes.
-  Edit-specific ID exclusion/update are not implemented in WEB-017.
 
 For independent validation/create model checks on a disposable schema, set
 `WEB017_TEST_DSN`, `WEB017_TEST_USER`, `WEB017_TEST_PASSWORD` outside source:
@@ -213,3 +217,19 @@ php -c runtime/php.ini final-api/tests/category_create.php
 ```
 
 These transaction/rollback tests do not prove Admin/CSRF or protected HTTP/UI.
+
+
+## Edit category — WEB-018
+
+- `GET categories.php?id=123`: returns `id,code,name,sort_order`, or 404 for a missing row.
+- `POST categories.php?action=validate` with `{id,code,name,sort_order}`:
+  checks the selected row and returns normalized fields without writing. The
+  duplicate check ignores only that row; validation without `id` remains the
+  create flow.
+- `POST categories.php?action=update` with the same fields: validates again,
+  updates by ID, and returns 200 with the ID and normalized fields, even if
+  unchanged. Invalid IDs return 422; missing or deleted rows return 404.
+  Duplicate fields return 422, or 409 if MySQL UNIQUE detects a concurrent write.
+- The endpoint requires Admin; POST actions also require CSRF. The application
+  database account needs UPDATE on `categories(code,name,sort_order)` in addition
+  to its existing privileges.

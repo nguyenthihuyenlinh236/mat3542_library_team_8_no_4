@@ -41,6 +41,14 @@ class CategoryModel
         ];
     }
 
+    public function find(int $id): ?array
+    {
+        $statement = $this->db->prepare('SELECT id, code, name, sort_order FROM categories WHERE id = :id');
+        $statement->execute(['id' => $id]);
+        $row = $statement->fetch(PDO::FETCH_ASSOC);
+        return $row === false ? null : $this->normalize($row);
+    }
+
     public function delete(int $id): string
     {
         $statement = $this->db->prepare('DELETE FROM categories WHERE id = :id');
@@ -57,13 +65,20 @@ class CategoryModel
         return $statement->rowCount() > 0 ? 'deleted' : 'missing';
     }
 
-    public function duplicateFields(string $code, string $name): array
+    public function duplicateFields(string $code, string $name, ?int $exceptId = null): array
     {
+        $params = ['code' => $code, 'name' => $name];
+        $exceptCode = $exceptName = '';
+        if ($exceptId !== null) {
+            $exceptCode = ' AND id <> :code_id';
+            $exceptName = ' AND id <> :name_id';
+            $params += ['code_id' => $exceptId, 'name_id' => $exceptId];
+        }
         $statement = $this->db->prepare(
-            'SELECT EXISTS(SELECT 1 FROM categories WHERE code = :code) AS code_taken, '
-            . 'EXISTS(SELECT 1 FROM categories WHERE name = :name) AS name_taken'
+            'SELECT EXISTS(SELECT 1 FROM categories WHERE code = :code' . $exceptCode . ') AS code_taken, '
+            . 'EXISTS(SELECT 1 FROM categories WHERE name = :name' . $exceptName . ') AS name_taken'
         );
-        $statement->execute(['code' => $code, 'name' => $name]);
+        $statement->execute($params);
         $row = $statement->fetch(PDO::FETCH_ASSOC);
         return ['code' => (bool) $row['code_taken'], 'name' => (bool) $row['name_taken']];
     }
@@ -79,11 +94,23 @@ class CategoryModel
         return (int) $this->db->lastInsertId();
     }
 
+    public function update(int $id, array $values): bool
+    {
+        $statement = $this->db->prepare(
+            'UPDATE categories SET code = :code, name = :name, sort_order = :sort_order WHERE id = :id'
+        );
+        $statement->execute(['id' => $id] + $values);
+        // MySQL counts changed rows, so a no-op is not evidence the ID vanished.
+        return $statement->rowCount() > 0 || $this->find($id) !== null;
+    }
+
     private function normalize(array $row): array
     {
         $row['id'] = (int) $row['id'];
         $row['sort_order'] = (int) $row['sort_order'];
-        $row['book_count'] = (int) $row['book_count'];
+        if (isset($row['book_count'])) {
+            $row['book_count'] = (int) $row['book_count'];
+        }
         return $row;
     }
 }

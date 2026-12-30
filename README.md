@@ -4,9 +4,9 @@
 
 ## Chạy từ clone sạch
 
-Tại `dev 90710ca`, schema/seed, PHP và Vue đã tích hợp. Có thể thử đăng nhập, phân quyền, Home, đăng xuất và hai màn hình Admin [tìm/xóa thể loại](http://127.0.0.1:5173/admin/categories) và [lịch sử mượn](http://127.0.0.1:5173/admin/ledger-history). Từ danh sách, Admin mở [đăng ký thể loại](http://127.0.0.1:5173/admin/categories/new) (#48). Cập nhật [quyền INSERT trên categories](final-api/README.md) trước khi lưu. **G1/T2 chưa hoàn tất**. Theo dõi [phân công, checklist và demo 10 phút](docs/T2.md).
+Tại `dev 53abfab`, schema/seed, PHP và Vue đã tích hợp. Có thể thử đăng nhập, phân quyền, Home, đăng xuất và hai màn hình Admin [tìm/xóa thể loại](http://127.0.0.1:5173/admin/categories) và [lịch sử mượn](http://127.0.0.1:5173/admin/ledger-history). Từ danh sách, Admin mở [đăng ký thể loại](http://127.0.0.1:5173/admin/categories/new) (#48). Cập nhật [quyền INSERT trên categories](final-api/README.md) trước khi lưu. **G1/T2 chưa hoàn tất**. Theo dõi [phân công, checklist và demo 10 phút](docs/T2.md).
 
-**Phạm vi chạy.** T2 gồm No1, No2, No3 và No13. Đọc [giới hạn liên kết chi tiết bạn đọc](docs/T2.md) trước demo. No8 đã tích hợp qua #60 tại [/admin/users](http://127.0.0.1:5173/admin/users). Khóa, xóa và reset cần quyền riêng theo [hướng dẫn API](final-api/README.md). T2 không cần gửi thư. Để thử reset, cài Composer và cấu hình [SMTP](docs/SMTP.md) cho hộp thư thử được phép. #61 và #63 chưa nằm trong snapshot này. Release #59 được theo dõi riêng.
+**Phạm vi chạy.** T2 gồm No1, No2, No3 và No13. Đọc [kết quả hậu kiểm No13 sau #69](docs/T2.md) trước demo. No8 đã tích hợp qua #60 tại [/admin/users](http://127.0.0.1:5173/admin/users). Khóa, xóa và reset cần quyền riêng theo [hướng dẫn API](final-api/README.md). T2 không cần gửi thư. Để thử reset, cài Composer và cấu hình [SMTP](docs/SMTP.md) cho hộp thư thử được phép. Dev đã có No9 (#63) và No14/15 (#61). Hai luồng tạo bạn đọc cần Argon2id cho mật khẩu vượt 72 byte. Xem [cấu hình đăng ký](docs/WEB-014.md). Release #59 được theo dõi riêng.
 
 Dùng PowerShell trên Windows hoặc Bash trên Ubuntu/WSL. Cài Git trước, rồi chạy cả hai terminal trong cùng hệ điều hành. Với WSL, đặt repo trong thư mục home Linux.
 
@@ -17,7 +17,20 @@ git rev-parse HEAD
 git status --short
 ```
 
-Các lệnh trên lấy dev hiện hành. Để lặp lại đúng mã ứng dụng của lần hậu kiểm này trên clone sạch, dùng `git switch --detach 90710ca5d63b45ed84be62de521902e6fd4abb20`. Để kiểm tra cả tài liệu #51, dùng SHA của PR được ghi trong [checkpoint](https://github.com/nguyenthihuyenlinh236/mat3542_library_team_8_no_4/pull/51). Ghi lại HEAD sau khi chọn phiên bản.
+Sau khi cài theo [runtime](docs/RUNTIME.md), kiểm tra bản Linux cục bộ trong subshell sau. Trên Windows dùng mục 4 của hướng dẫn với php.ini đã nạp DLL.
+
+```bash
+(
+  . runtime/env.sh.example
+  php -v
+  php -m
+  php -c runtime/php.ini final-api/tests/registration_password.php
+  node -v
+  npm -v
+)
+```
+
+Các lệnh trên lấy dev hiện hành. Để lặp lại đúng mã ứng dụng của lần hậu kiểm này trên clone sạch, dùng `git switch --detach 53abfab6dadddce87ac5483cc9f9cf750d38f4d7`. Để kiểm tra cả tài liệu #51, dùng SHA của PR được ghi trong [checkpoint](https://github.com/nguyenthihuyenlinh236/mat3542_library_team_8_no_4/pull/51). Ghi lại HEAD sau khi chọn phiên bản.
 
 1. [Chọn và kiểm tra runtime](docs/RUNTIME.md) PHP 8.6.x, Node 26.x và MySQL 8.4.x. Vue 3.5.47 được cài từ lockfile. Giữ php.ini thực tế có các extension của máy.
 2. **Terminal 1, từ gốc repo** — [Tạo DB thử, nạp SQL, cấp quyền, kiểm tra PDO và chạy PHP](final-api/README.md). Chỉ chạy SQL trên DB trống dùng một lần. Dùng tài khoản ứng dụng riêng.
@@ -51,7 +64,7 @@ Kiểm kê ngày 14/12/2026, baseline `dev` `aa48558c03545f2ed0840ddfa78cafb5237
 |---|---|---|
 | OS | Không ấn định OS | Ubuntu 26.04.1 LTS, WSL2 Linux x86_64 |
 | PHP | 8.6.x, mốc 8.6.0 | PHP CLI 8.6.0 build từ source upstream, prefix riêng |
-| PHP extensions | pdo_mysql, mbstring, fileinfo, openssl | Build vào binary; thêm session/filter/ctype/tokenizer/mysqlnd cho CLI |
+| PHP extensions | pdo_mysql, mbstring, fileinfo, openssl, Argon2id | Build vào binary; thêm session/filter/ctype/tokenizer/mysqlnd cho CLI |
 | Node | 26.x LTS, mốc 26.14.0 | v26.14.0 LTS Lithium; mặc định trước đó v24.15.0 không bị thay |
 | npm | Đi kèm Node | 11.21.3 trong bản Node được chọn; mặc định trước đó 11.12.1 |
 | Vue | 3.5.x, mốc 3.5.47 | Registry có 3.5.47; chưa cài/xác minh trong dự án, phụ thuộc #6 |

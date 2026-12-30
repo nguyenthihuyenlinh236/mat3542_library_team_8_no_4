@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, ApiError, resolveApiBase } from '../services/api.js'
 
@@ -9,12 +9,27 @@ const password = ref('')
 const errors = ref({})
 const message = ref('')
 const loading = ref(false)
+const checkingSession = ref(true)
+const readerSignedIn = ref(false)
 let base
 try {
   base = resolveApiBase(import.meta.env.VITE_API_BASE_URL, window.location)
 } catch (error) {
   message.value = error.message
 }
+
+// Login is also the destination for role mismatches. Opening it does not log anyone out.
+onMounted(async () => {
+  try {
+    if (!base) return
+    const { data } = await api.request('auth.php?action=session')
+    readerSignedIn.value = data.role === 'user'
+  } catch (error) {
+    if (error.status !== 401) message.value = 'Không thể kiểm tra phiên đăng nhập.'
+  } finally {
+    checkingSession.value = false
+  }
+})
 
 async function submit() {
   if (!base || loading.value) return
@@ -44,8 +59,13 @@ async function submit() {
 </script>
 
 <template>
-  <form @submit.prevent="submit">
+  <p v-if="checkingSession" role="status">Đang kiểm tra phiên…</p>
+  <form v-else @submit.prevent="submit">
     <h1>ĐĂNG NHẬP</h1>
+    <aside v-if="readerSignedIn" role="status">
+      Bạn đang đăng nhập bằng tài khoản bạn đọc. Để đăng ký tài khoản khác,
+      hãy đăng xuất từ <RouterLink to="/user">trang chủ bạn đọc</RouterLink>.
+    </aside>
     <p v-if="message" role="alert">{{ message }}</p>
     <label>Người dùng
       <span v-if="errors.login">{{ errors.login }}</span>
@@ -57,6 +77,7 @@ async function submit() {
     </label>
     <footer>
       <RouterLink to="/forgot-password">Quên mật khẩu</RouterLink>
+      <RouterLink to="/register">Đăng ký</RouterLink>
       <button :disabled="!base || loading">{{ loading ? 'Đang đăng nhập…' : 'Đăng nhập' }}</button>
     </footer>
   </form>

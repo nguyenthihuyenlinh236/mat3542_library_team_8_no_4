@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../common/auth.php';
 require_once __DIR__ . '/common.php';
+require_once __DIR__ . '/reader_create.php';
 require_once __DIR__ . '/../model/users.php';
 
 final class UserController
@@ -54,6 +55,9 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
     } else {
         require_csrf();
         $action = $_GET['action'] ?? '';
+        if (in_array($action, ['validate', 'create'], true)) {
+            handle_reader_create(db(), $action);
+        }
         if (!in_array($action, ['lock', 'unlock', 'delete', 'reset'], true)) {
             throw new ApiException(400, 'Thao tác không được hỗ trợ.');
         }

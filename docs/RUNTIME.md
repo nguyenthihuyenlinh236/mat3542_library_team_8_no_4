@@ -19,6 +19,8 @@ Get-Command -Name @('php', 'node', 'npm.cmd', 'mysql')
 Get-Service *mysql*
 ```
 
+Sau khi chọn PHP, kiểm tra `php --ini`, `php -m` và `php -r 'echo PHP_BINARY, PHP_EOL; print_r(password_algos());'`. Trên Windows giữ PHPRC trỏ đến ini có DLL, chép các thiết lập timezone và session từ [runtime/php.ini](../runtime/php.ini) vào ini đó. Không chạy với `-c runtime/php.ini` nếu làm mất DLL. Chạy `php final-api/tests/registration_password.php` từ gốc để kiểm tra dev. Windows native chưa được kiểm thử ở checkpoint này.
+
 **Ubuntu hoặc WSL2 Ubuntu**
 
 Dùng cùng distro cho Git, PHP, Node và MySQL. Kiểm tra `command -v php node npm mysql` để tránh chọn bản Windows. Nếu kho đã cấu hình có đúng phiên bản, cài PHP CLI 8.6 và gói mysql, mbstring, common cùng phiên bản, Node 26 kèm npm và MySQL 8.4 server/client. Kiểm tra dịch vụ bằng `systemctl status mysql` nếu dùng systemd, hoặc `service mysql status`. Nếu thiếu bản phù hợp, dùng mục 1–3 bên dưới trên Ubuntu 26.04 x64. Cần Bash, curl, tar, xz, sha256sum, APT và dpkg-deb. Sau khi cài riêng, chọn PATH trong mỗi terminal cần dùng.
@@ -86,7 +88,7 @@ Trên máy đã có compiler/development headers phù hợp có thể dùng chú
     gcc-15-x86-64-linux-gnu cpp-15-x86-64-linux-gnu gcc-15-base libgcc-15-dev \
     binutils-x86-64-linux-gnu binutils-common libbinutils libsframe3 \
     libctf0 libctf-nobfd0 libgprofng0 libc6 libc6-dev linux-libc-dev libgcc-s1 \
-    make pkgconf-bin libpkgconf7 libssl-dev libssl3t64 libonig-dev libonig5 \
+    make pkgconf-bin libpkgconf7 libssl-dev libssl3t64 libonig-dev libonig5 libargon2-dev libargon2-1 \
     libisl23 libmpc3 libmpfr6 zlib1g zlib1g-dev libzstd1
   for package in *.deb; do dpkg-deb -x "$package" "$tools"; done
   # Sysroot riêng cần alias đường dẫn loader cho layout merged-/usr.
@@ -101,7 +103,9 @@ Trên máy đã có compiler/development headers phù hợp có thể dùng chú
   export LD_LIBRARY_PATH="$tools/usr/lib/x86_64-linux-gnu"
   export CC="$tools/usr/bin/x86_64-linux-gnu-gcc-15 --sysroot=$tools"
   export CPP="$CC -E"
-  export CFLAGS="-O2" LDFLAGS="--sysroot=$tools"
+  mkdir -p "$prefix/lib"
+  cp -L "$tools/usr/lib/x86_64-linux-gnu/libargon2.so.1" "$prefix/lib/"
+  export CFLAGS="-O2" LDFLAGS="--sysroot=$tools -Wl,-rpath,$prefix/lib"
   export PKG_CONFIG="$tools/usr/bin/pkgconf"
   export PKG_CONFIG_SYSROOT_DIR="$tools"
   export PKG_CONFIG_LIBDIR="$tools/usr/lib/x86_64-linux-gnu/pkgconfig:$tools/usr/share/pkgconfig"
@@ -109,11 +113,13 @@ Trên máy đã có compiler/development headers phù hợp có thể dùng chú
   ./configure --prefix="$prefix" --disable-all --enable-cli --disable-cgi --disable-phpdbg \
     --enable-session --enable-filter --enable-ctype --enable-tokenizer \
     --enable-fileinfo --enable-pdo --enable-mysqlnd --with-pdo-mysql=mysqlnd \
-    --enable-mbstring --with-openssl
+    --enable-mbstring --with-openssl --with-password-argon2
   make -j4
   make install
 )
 ```
+
+Đăng ký cần Argon2id cho mật khẩu Unicode vượt 72 byte. Với toolchain Debian/Ubuntu có sẵn, cài thêm `libargon2-dev` (kéo theo `libargon2-1`) rồi build lại PHP với cờ trên trong thư mục source sạch. Có thể dùng patch 8.6.x khác đã xác minh nguồn, thay đúng tên source, checksum và prefix. Với sysroot riêng, giữ bản libargon2.so.1 trong prefix như trên để binary tìm được thư viện ngay cả khi thoát subshell build. Không thể bật tính năng thiếu trong binary bằng php.ini. Dừng server cũ, kiểm tra đúng binary rồi dùng chính binary đó chạy API và kiểm thử.
 
 Đây là PHP CLI/dev server tối thiểu cho scope #3, không phải Apache/FPM deployment. Các extension yêu cầu được build vào binary, không thêm `extension=...` cho module đã static. JSON/hash/random thuộc core. `runtime/php.ini` đặt timezone, log lỗi, session và giới hạn upload; server public dùng HTTPS, cookie Secure và cấu hình production riêng. Không mở PHP built-in server ra mạng công cộng.
 
@@ -135,7 +141,7 @@ cd ..
 
 Kiểm tra lại các extension của tiến trình API ở mục 4. Server dùng vendor/autoload.php đã giải nén. Kiểm tra platform không chứng minh đã gửi thư. [SMTP](SMTP.md) mô tả TLS và các biến riêng của PHP. Không tắt xác minh chứng chỉ để xử lý lỗi CA.
 
-Ở dev 90710ca, [#61](https://github.com/nguyenthihuyenlinh236/mat3542_library_team_8_no_4/pull/61) chưa merge. Argon2id cho mật khẩu Unicode dài của #61/#63 còn chờ tích hợp. Kiểm tra bằng `php -r 'var_dump(password_algos(), defined("PASSWORD_ARGON2ID"));'`. Binary chỉ có 2y vẫn chạy T2 với seed bcrypt. Không dùng kết quả này để xác nhận đăng ký trên nhánh khác. Khi #61 tích hợp, đối chiếu lại hướng dẫn build và capability trên đúng HEAD.
+Dev đã tích hợp #61 và #63. T2 dùng tài khoản seed, không cần gửi thư. Trên dev đầy đủ, kiểm tra Argon2id với chính PHP chạy API, kể cả khi Composer dùng CLI khác. Kiểm tra bằng `php -r 'var_dump(password_algos(), defined("PASSWORD_ARGON2ID"));'`. Binary chỉ có 2y vẫn chạy T2 với seed bcrypt. Dùng chính CLI phục vụ API để kiểm tra capability sau mỗi lần thay binary.
 
 ## 3. MySQL 8.4 sandbox, không đụng DB đang dùng
 
@@ -213,13 +219,37 @@ s="$HOME/.local/share/web-library/mysql-8.4"
 LD_LIBRARY_PATH="$m/local-libs/usr/lib/x86_64-linux-gnu" "$m/bin/mysql" --version
 ```
 
+Kiểm tra đầy đủ bản Linux mục 1–3 trong subshell riêng. Root chỉ dùng đối chiếu sandbox socket lúc khởi tạo. API phải dùng tài khoản riêng.
+
+```bash
+(
+  set -eu
+  . runtime/env.sh.example
+  php -v
+  php --ini
+  php -r 'var_dump(password_algos(), defined("PASSWORD_ARGON2ID"));'
+  php -c runtime/php.ini final-api/tests/registration_password.php
+  php -m
+  php -r 'foreach (["pdo_mysql","mbstring","fileinfo","openssl","session"] as $m) { if (!extension_loaded($m)) { fwrite(STDERR, "$m missing\n"); exit(1); } } echo date_default_timezone_get(), "\n";'
+  node -v
+  npm -v
+  m="$WEB_LIBRARY_MYSQL_HOME"
+  s="$WEB_LIBRARY_MYSQL_STATE"
+  LD_LIBRARY_PATH="$m/local-libs/usr/lib/x86_64-linux-gnu" "$m/bin/mysql" --version
+  LD_LIBRARY_PATH="$m/local-libs/usr/lib/x86_64-linux-gnu" \
+    "$m/bin/mysql" --no-defaults --socket="$s/mysql.sock" -u root \
+    -e 'SELECT VERSION(), @@time_zone, @@skip_networking; SELECT 1;'
+  php -r '$socket = getenv("WEB_LIBRARY_MYSQL_STATE") . "/mysql.sock"; $db = new PDO("mysql:unix_socket=$socket;charset=utf8mb4", "root", "", [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]); echo "PDO SELECT ", $db->query("SELECT 1")->fetchColumn(), "\n";'
+)
+```
+
 Tiếp tục theo [hướng dẫn DB và PHP](../final-api/README.md) để kiểm tra phiên bản server, timezone và PDO bằng tài khoản ứng dụng. Sau đó chạy [Vue từ lockfile](../README.md). Không phục vụ HTTP từ docs/final-api.
 
 ## 5. Phạm vi kiểm chứng
 
 [Workflow CI](../.github/workflows/ci.yml) lint PHP, chạy npm ci/test/build và nhập schema/seed trên MySQL riêng. Tài khoản chỉ đọc của [DB smoke](../scripts/ci/db-smoke.php) không đủ cho đăng nhập bạn đọc vì Auth cập nhật last_login. Xem [bằng chứng theo máy, checklist và demo](T2.md) và [baseline ngày 14/12](../README.md).
 
-Tại `90710ca`, CI dùng MySQL 8.4 riêng cho từng job. Script schema/seed có DROP/TRUNCATE, chỉ chạy trên DB thử mới. Từ gốc repo, sau khi chọn đúng PHP và đặt biến như [hướng dẫn API](../final-api/README.md), có thể chạy từng nhóm sau.
+Tại `53abfab`, CI dùng MySQL 8.4 riêng cho từng job. Script schema/seed có DROP/TRUNCATE, chỉ chạy trên DB thử mới. Từ gốc repo, sau khi chọn đúng PHP và đặt biến như [hướng dẫn API](../final-api/README.md), có thể chạy từng nhóm sau.
 
 | Kiểm tra | Lệnh | Tài khoản trên DB thử |
 |---|---|---|
@@ -228,6 +258,8 @@ Tại `90710ca`, CI dùng MySQL 8.4 riêng cho từng job. Script schema/seed c�
 | HTTP lịch sử | `php final-api/tests/ledger_history_http.php` | Đổi DB_USER và DB_PASSWORD sang tài khoản có SELECT và UPDATE(last_login) trên users như CI. Cần đọc cả các bảng lịch sử. |
 | Tạo thể loại #48 ngoài CI | `php final-api/tests/category_create.php` | Đặt WEB017_TEST_DSN, WEB017_TEST_USER và WEB017_TEST_PASSWORD cho DB dùng một lần. Cần SELECT và INSERT trên categories. |
 | Model thể loại ngoài CI | `php final-api/tests/categories.php` | Dùng riêng WEB016_TEST_* theo [README API](../final-api/README.md). |
+
+CI chạy kiểm tra Argon2id và validate/create Unicode với SMTP tắt trên DB library_web014_test riêng (chỉ cấp SELECT, INSERT, UPDATE, DELETE trên users cho tài khoản đăng ký). CI kiểm tra PHP syntax, protocol tests/build Vue, cấu trúc schema, seed tổng hợp, helper PDO/API, model lịch sử mượn và HTTP auth/filter của lịch sử với dữ liệu tổng hợp. Đây không phải nghiệm thu UI trình duyệt hoặc toàn bộ luồng nghiệp vụ Vue → PHP → MySQL. Check GitHub chỉ được dùng cho branch protection sau khi đã chạy trên PR, xác minh tên check thực tế và được người có quyền cập nhật ruleset.
 
 HTTP test tự mở PHP con ở cổng loopback tạm với `-c runtime/php.ini`. Kiểm tra extension dưới cấu hình này trước. Với socket riêng, cờ `-d` của tiến trình cha không truyền xuống con. Dùng thư mục ini tạm ngoài repo chứa một file .ini đặt `pdo_mysql.default_socket` và `session.save_path` theo đường dẫn tuyệt đối. Bổ sung thư mục vào PHP_INI_SCAN_DIR cho phiên test, giữ các đường dẫn quét extension hiện có. Kiểm tra bằng `php -c runtime/php.ini --ini`. Khôi phục môi trường sau test. Nếu thiếu DLL hoặc extension, dừng và dùng runtime phù hợp.
 

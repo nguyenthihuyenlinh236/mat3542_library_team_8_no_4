@@ -59,6 +59,12 @@ jobs:
           cache: npm
           cache-dependency-path: final-frontend/package-lock.json
 
+      - name: Verify registration password support on the API runtime
+        run: php -c runtime/php.ini final-api/tests/registration_password.php
+
+      - name: Check Auth session cookies over HTTP
+        run: php -c runtime/php.ini final-api/tests/secure_cookie.php
+
       - name: Lint PHP
         run: find final-api scripts/ci -type f -name '*.php' -print0 | xargs -0 -r -n1 php -l
 
@@ -94,3 +100,23 @@ jobs:
           DB_USER: web_library_ci_http
           DB_PASSWORD: ci-only-http-password
         run: php -c runtime/php.ini final-api/tests/ledger_history_http.php
+
+      - name: Prepare disposable registration database
+        env:
+          MYSQL_PWD: ci-root-password
+          DB_NAME: library_web014_test
+        run: |
+          set -euo pipefail
+          mysql_root=(mysql --protocol=tcp --host="$DB_HOST" --port="$DB_PORT" --user=root --init-command="SET time_zone = '$DB_TIMEZONE'")
+          "${mysql_root[@]}" --execute="CREATE DATABASE library_web014_test;"
+          "${mysql_root[@]}" "$DB_NAME" < database/schema.sql
+          "${mysql_root[@]}" "$DB_NAME" < database/seed.sql
+          "${mysql_root[@]}" --execute="CREATE USER 'ci_registration'@'%' IDENTIFIED BY 'ci-only-registration';
+            GRANT SELECT, INSERT, UPDATE, DELETE ON library_web014_test.users TO 'ci_registration'@'%';"
+
+      - name: Test Unicode registration through create and SMTP rollback
+        env:
+          DB_NAME: library_web014_test
+          DB_USER: ci_registration
+          DB_PASSWORD: ci-only-registration
+        run: env -u SMTP_HOST php -c runtime/php.ini final-api/tests/registration.php
