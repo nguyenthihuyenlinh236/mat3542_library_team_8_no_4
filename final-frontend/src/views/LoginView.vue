@@ -57,6 +57,7 @@ async function submit() {
     </label>
     <footer>
       <RouterLink to="/forgot-password">Quên mật khẩu</RouterLink>
+      <RouterLink to="/register">Đăng ký</RouterLink>
       <button :disabled="!base || loading">{{ loading ? 'Đang đăng nhập…' : 'Đăng nhập' }}</button>
     </footer>
   </form>
