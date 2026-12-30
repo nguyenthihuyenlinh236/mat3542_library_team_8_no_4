@@ -37,25 +37,43 @@ final class BookController
         json_response(true, 'Đã tải thể loại.', $this->model->categories());
     }
 
-    public function register(string $action, array $input, ?array $cover): void
+    public function show(int $id): void
     {
+        json_response(true, 'Đã tải thông tin sách.', $this->model->find($id));
+    }
+
+    public function saveForm(string $action, array $input, ?array $cover): void
+    {
+        $id = $action === 'update' || ($action === 'validate' && array_key_exists('id', $input))
+            ? positive_integer($input['id'] ?? null, 'id') : null;
+        if ($id !== null) {
+            $this->model->find($id);
+            unset($input['id']);
+        }
         $values = validate_book_fields($input, $cover);
         $category = $this->model->categoryName($values['category_id']);
         $errors = [];
         if ($category === null) {
             $errors['category_id'] = BOOK_INVALID_CATEGORY;
         }
-        if ($values['isbn'] !== null && $this->model->isbnExists($values['isbn'])) {
+        if ($values['isbn'] !== null && $this->model->isbnExists($values['isbn'], $id)) {
             $errors['isbn'] = BOOK_DUPLICATE_ISBN;
         }
         if ($errors) {
             throw new ApiException(422, 'Vui lòng kiểm tra dữ liệu.', $errors);
         }
         if ($action === 'validate') {
+            if ($id !== null) {
+                $this->model->requireQuantity($id, $values['quantity']);
+            }
             json_response(true, 'Thông tin hợp lệ.', $values + ['category_name' => $category]);
         }
         try {
-            $id = $this->model->create($values, $cover);
+            if ($id === null) {
+                $id = $this->model->create($values, $cover);
+            } else {
+                $this->model->update($id, $values, $cover);
+            }
         } catch (UploadFailure) {
             throw new ApiException(500, 'Không lưu được ảnh bìa.');
         } catch (PDOException $error) {
@@ -68,6 +86,9 @@ final class BookController
                 throw new ApiException(422, 'Vui lòng kiểm tra dữ liệu.', ['category_id' => BOOK_INVALID_CATEGORY]);
             }
             throw $error;
+        }
+        if ($action === 'update') {
+            json_response(true, 'Bạn đã cập nhật thành công sách.', ['id' => $id]);
         }
         json_response(true, 'Bạn đã đăng ký thành công sách.', ['id' => $id], 201);
     }
@@ -93,11 +114,14 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
         if ($_GET === ['action' => 'categories']) {
             $controller->categories();
         }
+        if (count($_GET) === 1 && array_key_exists('id', $_GET)) {
+            $controller->show(positive_integer($_GET['id'], 'id'));
+        }
         $controller->index($_GET);
     } else {
         require_csrf();
         $action = $_GET['action'] ?? '';
-        if (count($_GET) !== 1 || !in_array($action, ['delete', 'validate', 'create'], true)) {
+        if (count($_GET) !== 1 || !in_array($action, ['delete', 'validate', 'create', 'update'], true)) {
             throw new ApiException(400, 'Thao tác không được hỗ trợ.');
         }
         if ($action === 'delete') {
@@ -113,6 +137,6 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
             throw new ApiException(422, 'Vui lòng kiểm tra dữ liệu.', ['cover' => BOOK_INVALID_COVER]);
         }
         session_write_close();
-        (new BookController(new BookModel(db())))->register($action, $_POST, $_FILES['cover'] ?? null);
+        (new BookController(new BookModel(db())))->saveForm($action, $_POST, $_FILES['cover'] ?? null);
     }
 }
