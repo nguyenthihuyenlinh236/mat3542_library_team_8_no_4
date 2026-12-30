@@ -113,15 +113,11 @@ import { api } from '../services/api'
 
 const route = useRoute()
 const router = useRouter()
-const today = new Date()
-const from = new Date(today)
-from.setMonth(from.getMonth() - 12)
-const toDate = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 const defaultFilters = {
   book_q: '',
   user_q: '',
-  borrowed_from: toDate(from),
-  borrowed_to: toDate(today),
+  borrowed_from: '',
+  borrowed_to: '',
 }
 
 const filters = reactive({ ...defaultFilters })
@@ -171,6 +167,8 @@ function readRouteFilters() {
 }
 
 function readRouteGroup() {
+  if (route.name === 'admin-loan-history-user-detail') return 'user'
+  if (route.name === 'admin-loan-history-book-detail') return 'book'
   return queryString(route.query.group_by, 'book')
 }
 
@@ -211,7 +209,7 @@ async function loadSummaryFromRoute(requestFilters, requestGroup) {
   summaryLoaded.value = false
   error.value = ''
 
-  if (requestFilters.borrowed_from > requestFilters.borrowed_to) {
+  if (requestFilters.borrowed_from && requestFilters.borrowed_to && requestFilters.borrowed_from > requestFilters.borrowed_to) {
     error.value = 'Từ ngày không được lớn hơn đến ngày.'
     loading.value = false
     return
@@ -223,6 +221,11 @@ async function loadSummaryFromRoute(requestFilters, requestGroup) {
     if (requestId === summaryRequestId) {
       items.value = result.data.items
       resultCount.value = result.data.count
+      if (result.data.filters) {
+        if (!filters.borrowed_from && result.data.filters.borrowed_from) filters.borrowed_from = result.data.filters.borrowed_from
+        if (!filters.borrowed_to && result.data.filters.borrowed_to) filters.borrowed_to = result.data.filters.borrowed_to
+        appliedFilters.value = { ...requestFilters, ...result.data.filters }
+      }
       summaryLoaded.value = true
     }
   } catch (cause) {
@@ -256,6 +259,11 @@ async function loadDetailFromRoute(requestFilters, requestGroup) {
     if (requestId === detailRequestId) {
       detailItems.value = result.data.items
       detailCount.value = result.data.count
+      if (result.data.filters) {
+        if (!filters.borrowed_from && result.data.filters.borrowed_from) filters.borrowed_from = result.data.filters.borrowed_from
+        if (!filters.borrowed_to && result.data.filters.borrowed_to) filters.borrowed_to = result.data.filters.borrowed_to
+        appliedFilters.value = { ...requestFilters, ...result.data.filters }
+      }
       detailLoaded.value = true
     }
   } catch (cause) {
@@ -311,7 +319,7 @@ async function syncRoute() {
 function loadSummary() {
   const requestFilters = { ...filters }
   const requestGroup = groupBy.value
-  if (requestFilters.borrowed_from > requestFilters.borrowed_to) {
+  if (requestFilters.borrowed_from && requestFilters.borrowed_to && requestFilters.borrowed_from > requestFilters.borrowed_to) {
     clearSummary()
     clearDetail()
     error.value = 'Từ ngày không được lớn hơn đến ngày.'
