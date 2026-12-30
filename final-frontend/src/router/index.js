@@ -33,6 +33,13 @@ export default createRouter({
         { path: ':id/edit', name: 'admin-category-edit', component: () => import('../views/CategoryEditorView.vue'), props: true },
       ],
     },
+    {
+      path: '/admin/ledger',
+      component: AdminLayout,
+      children: [
+        { path: '', name: 'admin-ledger', component: () => import('../views/AdminLedgerView.vue') },
+      ],
+    },
     { path: '/admin/lend', name: 'admin-lend', component: () => import('../views/AdminLendView.vue') },
     { path: '/admin/ledger-history', name: 'admin-loan-history', component: AdminLoanHistory },
     {
