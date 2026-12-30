@@ -84,6 +84,10 @@ try {
     registration_check($model->activate($token) === 'expired', 'Expired token');
     registration_reject(fn() => $model->create($email, 'Test', $password, null, 'https://example.invalid/activate.php'), 503);
     registration_check($before === $read(), 'Failed replacement must preserve the entire row');
+    $long = str_repeat('ệ', 28) . 'A1';
+    registration_fields(['password' => $long, 'password_confirmation' => $long] + $form, null);
+    registration_reject(fn() => $model->create($email, 'Test', $long, null, 'https://example.invalid/activate.php'), 503);
+    registration_check($before === $read(), 'Unicode replacement must roll back when mail fails');
     foreach ([null, [], '', str_repeat('f', 63), str_repeat('a', 65), str_repeat('z', 64), bin2hex(random_bytes(32))] as $bad) {
         registration_check($model->activate($bad) === 'invalid', 'Malformed or unknown token');
     }

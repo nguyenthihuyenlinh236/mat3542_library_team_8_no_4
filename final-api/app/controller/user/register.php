@@ -55,6 +55,7 @@ function registration_fields(#[SensitiveParameter] array $input, ?array $avatar)
     if ($errors) {
         throw new ApiException(422, 'Vui lòng kiểm tra dữ liệu.', $errors);
     }
+    RegistrationModel::passwordAlgorithm($password);
     return [$email, $name, $password];
 }
 

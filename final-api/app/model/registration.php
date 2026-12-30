@@ -43,11 +43,27 @@ final class RegistrationModel
         return $old['avatar'];
     }
 
+    public static function passwordAlgorithm(#[SensitiveParameter] string $password): string
+    {
+        if (strlen($password) <= 72) {
+            return PASSWORD_DEFAULT;
+        }
+        // bcrypt cannot distinguish suffixes after byte 72.
+        if (!defined('PASSWORD_ARGON2ID') || !in_array('argon2id', password_algos(), true)) {
+            throw new ApiException(503, 'Dịch vụ đăng ký tạm thời không khả dụng.');
+        }
+        return PASSWORD_ARGON2ID;
+    }
+
+    public static function hashPassword(#[SensitiveParameter] string $password): string
+    {
+        return password_hash($password, self::passwordAlgorithm($password));
+    }
+
     public function create(string $email, string $name, #[SensitiveParameter] string $password,
         ?array $avatar, string $activationUrl): void
     {
-        // Avoid bcrypt truncation for long multibyte passwords.
-        $hash = password_hash($password, strlen($password) > 72 ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT);
+        $hash = self::hashPassword($password);
         $token = bin2hex(random_bytes(32));
         $oldAvatar = '';
         $uncertain = false;
