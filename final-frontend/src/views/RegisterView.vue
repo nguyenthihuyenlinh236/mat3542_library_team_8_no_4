@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { registrationRedirect } from '../router/registration.js'
 import { api } from '../services/api.js'
 
 const router = useRouter()
@@ -22,7 +23,8 @@ async function checkSession() {
   busy.value = true
   try {
     const { data } = await api.request('auth.php?action=session')
-    if (data.role === 'user') return router.replace('/user/profile')
+    const destination = registrationRedirect(router, data.role)
+    if (destination) return router.replace(destination)
     step.value = 1
     message.value = ''
   } catch (error) {
