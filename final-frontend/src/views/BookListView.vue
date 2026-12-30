@@ -160,6 +160,7 @@ onUnmounted(() => {
                 {{ book.available_quantity > 0 ? `Còn ${book.available_quantity}` : 'Hết' }}
               </span></td>
               <td class="actions">
+                <RouterLink :to="{ name: 'admin-book-edit', params: { id: book.id } }" :aria-label="'Sửa sách ' + book.name">Sửa</RouterLink>
                 <button :disabled="busy" :aria-label="'Xóa sách ' + book.name" @click="remove(book)">Xóa</button>
               </td>
             </tr>
