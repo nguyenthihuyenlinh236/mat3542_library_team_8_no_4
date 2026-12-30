@@ -104,6 +104,11 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)) {
         [$current, $next] = profile_passwords(read_json_body());
         try {
             $model->changePassword($id, $current, $next);
+        } catch (ApiException $error) {
+            if ($error->status === 503) {
+                throw new ApiException(503, 'Dịch vụ đổi mật khẩu tạm thời không khả dụng.');
+            }
+            throw $error;
         } catch (PDOException) {
             throw new ApiException(500, 'Chưa xác minh được kết quả đổi mật khẩu.');
         }
