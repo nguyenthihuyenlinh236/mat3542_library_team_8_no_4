@@ -27,7 +27,7 @@ function lend_search_readers(PDO $pdo, string $q): array
 function lend_search_books(PDO $pdo, string $q): array
 {
     $q = trim($q);
-    $sql = 'SELECT b.id, b.isbn, b.name, b.author, b.quantity,
+    $sql = 'SELECT b.id, b.isbn, b.name, b.author, b.shelf, b.quantity,
                    (b.quantity - COUNT(bt.id)) AS available_quantity
             FROM books b
             LEFT JOIN book_transactions bt
@@ -36,11 +36,12 @@ function lend_search_books(PDO $pdo, string $q): array
     $params = [];
     if ($q !== '') {
         $pattern = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $q) . '%';
-        $sql .= " AND (b.name LIKE :q_name ESCAPE '!' OR b.isbn LIKE :q_isbn ESCAPE '!')";
+        $sql .= " AND (b.name LIKE :q_name ESCAPE '!' OR b.author LIKE :q_author ESCAPE '!' OR b.isbn LIKE :q_isbn ESCAPE '!')";
         $params['q_name'] = $pattern;
+        $params['q_author'] = $pattern;
         $params['q_isbn'] = $pattern;
     }
-    $sql .= ' GROUP BY b.id, b.isbn, b.name, b.author, b.quantity
+    $sql .= ' GROUP BY b.id, b.isbn, b.name, b.author, b.shelf, b.quantity
               HAVING available_quantity > 0
               ORDER BY b.name ASC LIMIT 20';
 
@@ -172,7 +173,7 @@ function lend_validate(PDO $pdo, array $input): array
         throw new ApiException(422, 'Reader not found.', ['user_id' => 'Reader not found.']);
     }
 
-    $bStmt = $pdo->prepare('SELECT id, name, isbn, quantity FROM books WHERE id = :id LIMIT 1');
+    $bStmt = $pdo->prepare('SELECT id, name, author, isbn, shelf, quantity FROM books WHERE id = :id LIMIT 1');
     $bStmt->execute(['id' => $bookId]);
     $book = $bStmt->fetch(PDO::FETCH_ASSOC);
     if (!$book) {
@@ -211,7 +212,7 @@ function lend_create(PDO $pdo, int $adminId, array $input): array
             throw new ApiException(422, 'Reader not found.', ['user_id' => 'Reader not found.']);
         }
 
-        $bStmt = $pdo->prepare('SELECT id, name, isbn, quantity FROM books WHERE id = :id FOR UPDATE');
+        $bStmt = $pdo->prepare('SELECT id, name, author, isbn, shelf, quantity FROM books WHERE id = :id FOR UPDATE');
         $bStmt->execute(['id' => $bookId]);
         $book = $bStmt->fetch(PDO::FETCH_ASSOC);
         if (!$book) {
