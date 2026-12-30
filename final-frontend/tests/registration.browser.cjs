@@ -26,8 +26,8 @@ async function clickRegister(page, role) {
   await page.getByRole('link', { name: 'Đăng ký', exact: true }).click()
   assert.equal((await (await session).json()).data.role, role)
   if (role === 'user') {
-    await page.waitForURL('/user')
-    await page.getByRole('navigation', { name: 'Trang chủ bạn đọc' }).waitFor()
+    await page.waitForURL('/user/profile')
+    await page.locator('input[name=name]').waitFor()
   } else {
     await page.getByRole('button', { name: 'Xác nhận' }).waitFor()
     assert.equal(new URL(page.url()).pathname, '/register')
@@ -56,8 +56,8 @@ async function run() {
     await page.getByText('Bạn đang đăng nhập bằng tài khoản bạn đọc.', { exact: false }).waitFor()
     await clickRegister(page, 'user')
     await page.reload()
-    await page.getByRole('navigation', { name: 'Trang chủ bạn đọc' }).waitFor()
-    assert.equal(new URL(page.url()).pathname, '/user')
+    await page.locator('input[name=name]').waitFor()
+    assert.equal(new URL(page.url()).pathname, '/user/profile')
     console.log('PASS existing reader keeps session after click and reload')
 
     const adminPage = await browser.newPage({ baseURL: origin.origin })

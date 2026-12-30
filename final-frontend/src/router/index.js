@@ -16,6 +16,7 @@ export default createRouter({
     { path: '/register', name: 'register', component: () => import('../views/RegisterView.vue') },
     { path: '/activate', name: 'activate', component: () => import('../views/ActivationView.vue') },
     { path: '/admin', name: 'admin', component: AdminHome },
+    { path: '/user/profile', name: 'user-profile', component: () => import('../views/UserProfile.vue') },
     { path: '/user', name: 'user', component: UserHome },
     {
       path: '/admin/users',
