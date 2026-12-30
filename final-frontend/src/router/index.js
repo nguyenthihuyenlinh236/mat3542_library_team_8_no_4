@@ -13,6 +13,8 @@ export default createRouter({
     { path: '/', redirect: '/login' },
     { path: '/login', name: 'login', component: LoginView },
     { path: '/forgot-password', name: 'forgot-password', component: () => import('../views/ForgotPasswordView.vue') },
+    { path: '/register', name: 'register', component: () => import('../views/RegisterView.vue') },
+    { path: '/activate', name: 'activate', component: () => import('../views/ActivationView.vue') },
     { path: '/admin', name: 'admin', component: AdminHome },
     { path: '/user', name: 'user', component: UserHome },
     {

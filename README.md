@@ -13,6 +13,7 @@ Từ root repo, dùng một subshell để chọn runtime đã cài, không đ�
   . runtime/env.sh.example
   php -v
   php -m
+  php -c runtime/php.ini final-api/tests/registration_password.php
   node -v
   npm -v
 )
@@ -28,7 +29,7 @@ Kiểm kê ngày 14/12/2026, baseline `dev` `aa48558c03545f2ed0840ddfa78cafb5237
 |---|---|---|
 | OS | Không ấn định OS | Ubuntu 26.04.1 LTS, WSL2 Linux x86_64 |
 | PHP | 8.6.x, mốc 8.6.0 | PHP CLI 8.6.0 build từ source upstream, prefix riêng |
-| PHP extensions | pdo_mysql, mbstring, fileinfo, openssl | Build vào binary; thêm session/filter/ctype/tokenizer/mysqlnd cho CLI |
+| PHP extensions | pdo_mysql, mbstring, fileinfo, openssl, Argon2id | Build vào binary; thêm session/filter/ctype/tokenizer/mysqlnd cho CLI |
 | Node | 26.x LTS, mốc 26.14.0 | v26.14.0 LTS Lithium; mặc định trước đó v24.15.0 không bị thay |
 | npm | Đi kèm Node | 11.21.3 trong bản Node được chọn; mặc định trước đó 11.12.1 |
 | Vue | 3.5.x, mốc 3.5.47 | Registry có 3.5.47; chưa cài/xác minh trong dự án, phụ thuộc #6 |
