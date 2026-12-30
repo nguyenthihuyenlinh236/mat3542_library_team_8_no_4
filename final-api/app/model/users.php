@@ -151,11 +151,21 @@ final class UserModel
                 . "Mật khẩu mới: $password\nHãy đăng nhập và đổi mật khẩu ngay tại màn hình Hồ sơ.\n"
                 . 'Nếu bạn không yêu cầu, hãy liên hệ quản trị viên.');
             $accepted = true;
-            $this->db->commit();
+            if (!$this->db->commit()) {
+                throw new RuntimeException('Reset commit failed');
+            }
             return $reader['email'];
         } catch (Throwable $error) {
-            if ($this->db->inTransaction()) {
-                $this->db->rollBack();
+            // A lost connection may also prevent rollback. Never mask an accepted mail.
+            try {
+                if ($this->db->inTransaction()) {
+                    $this->db->rollBack();
+                }
+            } catch (PDOException) {
+                error_log('WEB-012 reset rollback unconfirmed');
+                if (!$accepted) {
+                    throw new ApiException(500, 'Chưa xác minh được trạng thái yêu cầu. Hãy kiểm tra lại.');
+                }
             }
             if ($accepted) {
                 error_log('WEB-012 SMTP accepted, DB commit uncertain');
