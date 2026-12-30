@@ -12,6 +12,7 @@ export default createRouter({
   routes: [
     { path: '/', redirect: '/login' },
     { path: '/login', name: 'login', component: LoginView },
+    { path: '/forgot-password', name: 'forgot-password', component: () => import('../views/ForgotPasswordView.vue') },
     { path: '/admin', name: 'admin', component: AdminHome },
     { path: '/user', name: 'user', component: UserHome },
     {
@@ -19,8 +20,10 @@ export default createRouter({
       component: AdminLayout,
       children: [
         { path: '', name: 'admin-categories', component: () => import('../views/CategoryListView.vue') },
+        { path: 'new', name: 'admin-category-create', component: () => import('../views/CategoryCreateView.vue') },
       ],
     },
+    { path: '/admin/lend', name: 'admin-lend', component: () => import('../views/AdminLendView.vue') },
     { path: '/admin/ledger-history', name: 'admin-loan-history', component: AdminLoanHistory },
     {
       path: '/admin/ledger-history/books/:bookId',

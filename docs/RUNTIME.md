@@ -201,13 +201,14 @@ Tiếp tục theo [hướng dẫn DB và PHP](../final-api/README.md) để ki�
 
 [Workflow CI](../.github/workflows/ci.yml) lint PHP, chạy npm ci/test/build và nhập schema/seed trên MySQL riêng. Tài khoản chỉ đọc của [DB smoke](../scripts/ci/db-smoke.php) không đủ cho đăng nhập bạn đọc vì Auth cập nhật last_login. Xem [bằng chứng theo máy, checklist và demo](T2.md) và [baseline ngày 14/12](../README.md).
 
-Tại `7815bbb`, CI dùng MySQL 8.4 riêng cho từng job. Script schema/seed có DROP/TRUNCATE, chỉ chạy trên DB thử mới. Từ gốc repo, sau khi chọn đúng PHP và đặt biến như [hướng dẫn API](../final-api/README.md), có thể chạy từng nhóm sau.
+Tại `6fbd6e7`, CI dùng MySQL 8.4 riêng cho từng job. Script schema/seed có DROP/TRUNCATE, chỉ chạy trên DB thử mới. Từ gốc repo, sau khi chọn đúng PHP và đặt biến như [hướng dẫn API](../final-api/README.md), có thể chạy từng nhóm sau.
 
 | Kiểm tra | Lệnh | Tài khoản trên DB thử |
 |---|---|---|
 | Schema, seed, PDO, API | `php scripts/ci/db-smoke.php` | Chỉ SELECT trên DB thử. Script kiểm tra và từ chối quyền ghi. |
 | Model lịch sử | `php final-api/tests/ledger_history.php` | Cùng tài khoản chỉ đọc |
 | HTTP lịch sử | `php final-api/tests/ledger_history_http.php` | Đổi DB_USER và DB_PASSWORD sang tài khoản có SELECT và UPDATE(last_login) trên users như CI. Cần đọc cả các bảng lịch sử. |
+| Tạo thể loại #48 ngoài CI | `php final-api/tests/category_create.php` | Đặt WEB017_TEST_DSN, WEB017_TEST_USER và WEB017_TEST_PASSWORD cho DB dùng một lần. Cần SELECT và INSERT trên categories. |
 | Model thể loại ngoài CI | `php final-api/tests/categories.php` | Dùng riêng WEB016_TEST_* theo [README API](../final-api/README.md). |
 
 HTTP test tự mở PHP con ở cổng loopback tạm với `-c runtime/php.ini`. Kiểm tra extension dưới cấu hình này trước. Với socket riêng, cờ `-d` của tiến trình cha không truyền xuống con. Dùng thư mục ini tạm ngoài repo chứa một file .ini đặt `pdo_mysql.default_socket` và `session.save_path` theo đường dẫn tuyệt đối. Bổ sung thư mục vào PHP_INI_SCAN_DIR cho phiên test, giữ các đường dẫn quét extension hiện có. Kiểm tra bằng `php -c runtime/php.ini --ini`. Khôi phục môi trường sau test. Nếu thiếu DLL hoặc extension, dừng và dùng runtime phù hợp.

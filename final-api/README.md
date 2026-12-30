@@ -59,14 +59,14 @@ Sau khi tạo thành công, cấp quyền cho đúng DB thử.
 ```sql
 GRANT SELECT ON library_t2.admins TO 'library_t2_app'@'127.0.0.1';
 GRANT SELECT, UPDATE(last_login) ON library_t2.users TO 'library_t2_app'@'127.0.0.1';
-GRANT SELECT, DELETE ON library_t2.categories TO 'library_t2_app'@'127.0.0.1';
+GRANT SELECT, INSERT, DELETE ON library_t2.categories TO 'library_t2_app'@'127.0.0.1';
 GRANT SELECT ON library_t2.books TO 'library_t2_app'@'127.0.0.1';
 GRANT SELECT ON library_t2.book_transactions TO 'library_t2_app'@'127.0.0.1';
 SHOW GRANTS FOR 'library_t2_app'@'127.0.0.1';
 exit
 ```
 
-Không chạy PHP bằng root. [Auth](app/model/auth.php) chỉ ghi users.last_login. [Thể loại](app/model/categories.php) đọc categories và books, xóa trên categories. [Lịch sử](app/model/ledger_history.php) đọc book_transactions, books, users và categories. Không cấp INSERT, quyền DDL hay quyền toàn schema cho ứng dụng. Khi #48 tích hợp, rà truy vấn tạo mới rồi bổ sung đúng quyền trước khi thử No3.
+Không chạy PHP bằng root. [Auth](app/model/auth.php) chỉ ghi users.last_login. [Thể loại](app/model/categories.php) đọc categories và books, thêm và xóa trên categories. [Lịch sử](app/model/ledger_history.php) đọc book_transactions, books, users và categories. Chỉ cấp INSERT trên categories cho No3. Nếu tài khoản đã có quyền G1 cũ, chạy riêng lệnh GRANT cho categories ở trên rồi kiểm tra SHOW GRANTS. Không cấp DDL hoặc quyền toàn schema. Quyền này chỉ dành cho demo T2.
 
 ## 3. Cấu hình môi trường cho tiến trình PHP
 
@@ -136,7 +136,7 @@ Dừng bằng Ctrl+C và đóng terminal hoặc xóa DB_PASSWORD bằng `unset D
 
 ## 6. Categories — WEB-016
 
-Mọi request tới `app/controller/categories.php` cần `require_admin()`. Xóa còn yêu cầu `require_csrf()`. Giữ nguyên kiểm tra này khi demo.
+Mọi request tới `app/controller/categories.php` cần `require_admin()`. Mọi POST (validate, create, delete) còn yêu cầu `require_csrf()`. Giữ nguyên kiểm tra này khi demo.
 
 - `GET categories.php?q=...&page=1&per_page=10`: code/name substring search,
   literal `%`/`_`, descending ID, `data.items` with
@@ -146,7 +146,7 @@ Mọi request tới `app/controller/categories.php` cần `require_admin()`. Xó
   deleted, 404 if missing, 409 with “Thể loại đang có sách, không thể xóa.”
   if the books FK restricts deletion. The database enforces the check
   atomically, including concurrent book creation.
-- Creation/detail/update are not implemented by WEB-016.
+- Detail/update are not implemented. Creation is provided by WEB-017 below.
 
 Model integration checks use a disposable MySQL database with the six-table
 schema already imported. Set `WEB016_TEST_DSN`, `WEB016_TEST_USER`, and
@@ -165,3 +165,29 @@ Riêng tài khoản model thử nghiệm cần SELECT, INSERT, DELETE trên cate
 ## 7. Lịch sử mượn — WEB-024
 
 Đăng nhập Admin rồi mở `/admin/ledger-history`. [Controller](app/controller/ledger_history.php) chỉ cho Admin đọc. Guest nhận 401, User nhận 403. Thử lọc Physics, mở chi tiết, quay lại và chuyển nhóm bạn đọc. Kiểm tra request GET tới `ledger_history.php` và đối chiếu [kịch bản T2](../docs/T2.md). Nếu 500 sau khi nâng từ bản chỉ có Auth, kiểm tra lại SHOW GRANTS ở mục 2.
+
+## 8. Create category — WEB-017
+
+- `POST categories.php?action=validate`, JSON `{code,name,sort_order}`:
+  validates and checks code/name uniqueness, returning 200 with normalized
+  fields in `data` without inserting a row.
+- `POST categories.php?action=create`, same JSON: repeats validation and
+  uniqueness checks, inserts once and returns 201 with `data.id` and the
+  normalized fields. There is no automatic write retry.
+- Field errors return 422. A duplicate that wins the race after the final
+  precheck is caught by MySQL UNIQUE and returned as 409 with the relevant
+  `errors.code` or `errors.name`. Other database errors are not swallowed.
+- `category_validation.php` exposes `validate_category_fields(array)` for
+  reuse by the future edit form: uppercase ASCII letters/digits, max 10;
+  name max 50 Unicode characters; integer order 0–999. It returns normalized
+  fields or throws an ApiException with field errors; it never writes.
+  Edit-specific ID exclusion/update are not implemented in WEB-017.
+
+For independent validation/create model checks on a disposable schema, set
+`WEB017_TEST_DSN`, `WEB017_TEST_USER`, `WEB017_TEST_PASSWORD` outside source:
+
+```sh
+php -c runtime/php.ini final-api/tests/category_create.php
+```
+
+These transaction/rollback tests do not prove Admin/CSRF or protected HTTP/UI.
