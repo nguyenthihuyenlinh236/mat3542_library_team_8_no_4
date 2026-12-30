@@ -49,7 +49,20 @@ foreach ([
         reader_reject(fn() => validate_reader_fields([$field => $value] + $valid, null, 'edit'), [$field]);
     }
 }
-foreach (['', 'a1234567', str_repeat('漢', 31) . '2'] as $password) {
+$available = defined('PASSWORD_ARGON2ID') && in_array('argon2id', password_algos(), true);
+reader_check($available !== (($argv[1] ?? '') === '--expect-missing'), 'Unexpected Argon2id capability');
+// Edit mode accepts an existing avatar, so CLI can exercise the shared validator without HTTP uploads.
+foreach (['', 'a1234567', str_repeat('漢', 23) . 'AB1', str_repeat('漢', 24) . '1',
+    str_repeat('漢', 31) . '2'] as $password) {
+    if (!$available && strlen($password) > 72) {
+        try {
+            validate_reader_fields(['password' => $password] + $valid, null, 'edit');
+            throw new RuntimeException('Long password accepted without Argon2id');
+        } catch (ApiException $error) {
+            reader_check($error->status === 503, 'Expected service error for missing Argon2id');
+        }
+        continue;
+    }
     $dto = validate_reader_fields(['password' => $password] + $valid, ['error' => UPLOAD_ERR_NO_FILE], 'edit');
     reader_check($dto === array_replace($valid, ['type' => 1]), 'Safe DTO');
 }

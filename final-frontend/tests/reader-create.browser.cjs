@@ -14,7 +14,7 @@ const fields = {
   name: 'Bạn đọc <b>thử</b>',
   user_code: code,
   email: code + '@example.test',
-  password: 'A1' + randomBytes(10).toString('hex'),
+  password: '漢'.repeat(24) + 'A1' + randomBytes(3).toString('hex'),
   description: 'Dòng 1\nDòng 2',
 }
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl2clAAAAAASUVORK5CYII=', 'base64')
@@ -58,11 +58,17 @@ async function run() {
     await page.getByText('Bạn đã đăng ký thành công người dùng.').waitFor()
     await page.click('article a[href="/admin"]')
     await page.waitForURL('/admin')
+    // Verify that No8 can immediately find the account created through No9.
+    await page.click('a[href="/admin/users"]')
+    await page.getByRole('searchbox').fill(fields.email)
+    await click('Tìm kiếm')
+    await page.locator('main[aria-busy="false"] tbody').getByText(fields.email, { exact: true }).waitFor()
+    assert.equal(await page.locator('tbody tr').count(), 1)
     const reader = await browser.newPage({ baseURL: origin.origin })
     await login(reader, fields.email, fields.password, '/user')
     await reader.goto('/admin/users/new')
     await reader.waitForURL('/login')
-    console.log('PASS No9 guest, admin, back, masked confirmation, creation, reader login and role guard')
+    console.log('PASS No9 guest, admin, back, masked confirmation, Unicode creation, No8 lookup, reader login and role guard')
   } finally {
     await browser.close()
   }

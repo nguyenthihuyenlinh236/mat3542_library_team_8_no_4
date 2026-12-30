@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../common/api.php';
 require_once __DIR__ . '/../common/upload.php';
+require_once __DIR__ . '/registration.php';
 
 final class ReaderFormModel
 {
@@ -32,11 +33,7 @@ final class ReaderFormModel
 
     public function create(array $values, #[SensitiveParameter] string $password, array $avatar): int
     {
-        // bcrypt only covers 72 bytes. Never truncate valid multibyte passwords.
-        if (strlen($password) > 72 && !defined('PASSWORD_ARGON2ID')) {
-            throw new ApiException(503, 'Máy chủ chưa hỗ trợ mật khẩu dài. Vui lòng liên hệ quản trị viên.');
-        }
-        $hash = password_hash($password, strlen($password) > 72 ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT);
+        $hash = RegistrationModel::hashPassword($password);
         $id = save_image_upload($avatar, 'avatar', null, function (string $file) use ($values, $hash): ?int {
             $this->db->beginTransaction();
             try {

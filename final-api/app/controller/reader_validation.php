@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../common/api.php';
 require_once __DIR__ . '/../common/upload.php';
+require_once __DIR__ . '/../model/registration.php';
 
 /** No9/10: the controller chooses the mode. Return only public, normalized values. */
 function validate_reader_fields(#[SensitiveParameter] array $input, ?array $avatar, string $mode): array
@@ -77,6 +78,9 @@ function validate_reader_fields(#[SensitiveParameter] array $input, ?array $avat
     }
     if ($errors) {
         throw new ApiException(422, 'Vui lòng kiểm tra dữ liệu.', $errors);
+    }
+    if ($password !== '') {
+        RegistrationModel::passwordAlgorithm($password);
     }
     return ['name' => $name, 'type' => (int) $type, 'user_code' => $code,
         'email' => $email, 'description' => $description];
