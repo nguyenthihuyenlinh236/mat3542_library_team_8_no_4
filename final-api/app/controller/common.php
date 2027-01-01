@@ -1,0 +1,33 @@
+<?php
+declare(strict_types=1);
+
+function positive_integer(mixed $value, string $field): int
+{
+    if ((!is_int($value) && !is_string($value))
+        || filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) === false) {
+        throw new ApiException(422, 'Invalid input.', [$field => 'Must be a positive integer.']);
+    }
+    return (int) $value;
+}
+
+function pagination_params(array $query, array $allowedPerPage = [10, 20]): array
+{
+    $page = positive_integer($query['page'] ?? 1, 'page');
+    $perPage = positive_integer($query['per_page'] ?? 10, 'per_page');
+    if ($page > 1000000 || !in_array($perPage, $allowedPerPage, true)) {
+        throw new ApiException(422, 'Invalid pagination parameters.', [
+            'pagination' => 'page must not exceed 1000000; per_page must be one of: '
+                . implode(', ', $allowedPerPage) . '.',
+        ]);
+    }
+    return ['page' => $page, 'per_page' => $perPage, 'offset' => ($page - 1) * $perPage];
+}
+
+function search_keyword(array $query): string
+{
+    $value = $query['q'] ?? '';
+    if (!is_string($value) || !mb_check_encoding($value, 'UTF-8') || mb_strlen($value, 'UTF-8') > 100) {
+        throw new ApiException(422, 'Invalid search keyword.', ['q' => 'Must be valid UTF-8 and not exceed 100 characters.']);
+    }
+    return trim($value);
+}

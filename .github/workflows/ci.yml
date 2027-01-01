@@ -1,0 +1,122 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - dev
+      - main
+  pull_request:
+    branches:
+      - dev
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: PHP, Vue, and MySQL smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          # Fixed test-only credentials for this disposable service.
+          MYSQL_ROOT_PASSWORD: ci-root-password
+          MYSQL_ROOT_HOST: "%"
+          MYSQL_DATABASE: web_library_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping --host=127.0.0.1 --user=root --password=ci-root-password"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_NAME: web_library_ci
+      DB_USER: web_library_ci_app
+      DB_PASSWORD: ci-only-app-password
+      DB_TIMEZONE: "+07:00"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up PHP 8.6
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.6.0"
+          extensions: mbstring, pdo_mysql
+          coverage: none
+
+      - name: Set up Node.js 26
+        uses: actions/setup-node@v6
+        with:
+          node-version: "26.14.0"
+          cache: npm
+          cache-dependency-path: final-frontend/package-lock.json
+
+      - name: Verify registration password support on the API runtime
+        run: php -c runtime/php.ini final-api/tests/registration_password.php
+
+      - name: Check Auth session cookies over HTTP
+        run: php -c runtime/php.ini final-api/tests/secure_cookie.php
+
+      - name: Lint PHP
+        run: find final-api scripts/ci -type f -name '*.php' -print0 | xargs -0 -r -n1 php -l
+
+      - name: Install frontend dependencies
+        working-directory: final-frontend
+        run: npm ci --no-audit --no-fund
+
+      - name: Test frontend API protocol
+        working-directory: final-frontend
+        run: npm test
+
+      - name: Build frontend
+        working-directory: final-frontend
+        run: npm run build
+
+      - name: Import schema and synthetic seed
+        env:
+          MYSQL_PWD: ci-root-password
+        run: |
+          set -euo pipefail
+          mysql --init-command="SET time_zone = '$DB_TIMEZONE'" --protocol=tcp --host="$DB_HOST" --port="$DB_PORT" --user=root "$DB_NAME" < database/schema.sql
+          mysql --init-command="SET time_zone = '$DB_TIMEZONE'" --protocol=tcp --host="$DB_HOST" --port="$DB_PORT" --user=root "$DB_NAME" < database/seed.sql
+          mysql --protocol=tcp --host="$DB_HOST" --port="$DB_PORT" --user=root --execute="CREATE USER 'web_library_ci_app'@'%' IDENTIFIED BY 'ci-only-app-password'; GRANT SELECT ON \`$DB_NAME\`.* TO 'web_library_ci_app'@'%'; CREATE USER 'web_library_ci_http'@'%' IDENTIFIED BY 'ci-only-http-password'; GRANT SELECT ON \`$DB_NAME\`.* TO 'web_library_ci_http'@'%'; GRANT UPDATE (last_login) ON \`$DB_NAME\`.users TO 'web_library_ci_http'@'%';"
+
+      - name: Smoke test PHP and seeded MySQL
+        run: php -c runtime/php.ini scripts/ci/db-smoke.php
+
+      - name: Test loan history model with seeded MySQL
+        run: php -c runtime/php.ini final-api/tests/ledger_history.php
+
+      - name: Test loan history authorization and filters over HTTP
+        env:
+          DB_USER: web_library_ci_http
+          DB_PASSWORD: ci-only-http-password
+        run: php -c runtime/php.ini final-api/tests/ledger_history_http.php
+
+      - name: Prepare disposable registration database
+        env:
+          MYSQL_PWD: ci-root-password
+          DB_NAME: library_web014_test
+        run: |
+          set -euo pipefail
+          mysql_root=(mysql --protocol=tcp --host="$DB_HOST" --port="$DB_PORT" --user=root --init-command="SET time_zone = '$DB_TIMEZONE'")
+          "${mysql_root[@]}" --execute="CREATE DATABASE library_web014_test;"
+          "${mysql_root[@]}" "$DB_NAME" < database/schema.sql
+          "${mysql_root[@]}" "$DB_NAME" < database/seed.sql
+          "${mysql_root[@]}" --execute="CREATE USER 'ci_registration'@'%' IDENTIFIED BY 'ci-only-registration';
+            GRANT SELECT, INSERT, UPDATE, DELETE ON library_web014_test.users TO 'ci_registration'@'%';"
+
+      - name: Test Unicode registration through create and SMTP rollback
+        env:
+          DB_NAME: library_web014_test
+          DB_USER: ci_registration
+          DB_PASSWORD: ci-only-registration
+        run: env -u SMTP_HOST php -c runtime/php.ini final-api/tests/registration.php

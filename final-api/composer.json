@@ -1,0 +1,11 @@
+{
+    "name": "web-library/final-api",
+    "description": "PHP API for the library project",
+    "type": "project",
+    "require": {
+        "php": "^8.6",
+        "ext-mbstring": "*",
+        "ext-openssl": "*",
+        "phpmailer/phpmailer": "^7.0"
+    }
+}
