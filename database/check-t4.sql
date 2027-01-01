@@ -5,6 +5,18 @@ SET SESSION time_zone = '+07:00';
 SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;
 START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY;
 
+-- Compare counts with the fresh seed only before running the demo.
+SELECT DATABASE() AS audit_database, CURRENT_USER() AS audit_account,
+       VERSION() AS server_version, @@session.time_zone AS session_timezone;
+SELECT (SELECT COUNT(*) FROM admins) AS admins,
+       (SELECT COUNT(*) FROM users) AS users,
+       (SELECT COUNT(*) FROM categories) AS categories,
+       (SELECT COUNT(*) FROM books) AS books,
+       (SELECT COUNT(*) FROM loan_rules) AS rules,
+       (SELECT COUNT(*) FROM book_transactions) AS loans,
+       (SELECT COUNT(*) FROM information_schema.referential_constraints
+        WHERE constraint_schema = DATABASE()) AS foreign_keys;
+
 WITH open_loans AS (
     SELECT book_id, COUNT(*) AS borrowed
     FROM book_transactions WHERE return_actual_date IS NULL GROUP BY book_id
@@ -54,7 +66,7 @@ LEFT JOIN book_transactions t ON t.book_id = b.id AND t.return_actual_date IS NU
 WHERE b.id = @t4_book_id
 GROUP BY b.id, b.quantity;
 
-SELECT id, borrowed_date, return_plan_date, return_actual_date,
+SELECT id, user_id, borrowed_date, return_plan_date, return_actual_date,
        renew_count, lend_admin_id, return_admin_id
 FROM book_transactions
 WHERE book_id = @t4_book_id
