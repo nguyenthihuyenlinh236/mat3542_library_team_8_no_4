@@ -2,6 +2,8 @@
 
 Chạy từ **gốc repository**, sau khi [chọn PHP 8.6 và kiểm tra extension](../docs/RUNTIME.md). Giữ terminal này cho PHP. Vue chạy trong terminal khác.
 
+**Chọn phạm vi trước khi tạo DB.** Mục 1–2 mặc định cho T2. Với T4, đọc mục 2.1 trước để dùng DB và tài khoản riêng.
+
 ## 1. Khởi tạo DB thử một lần
 
 **Cảnh báo** — [schema.sql](../database/schema.sql) có DROP và [seed.sql](../database/seed.sql) có TRUNCATE. Chỉ dùng MySQL thử riêng. Không chạy trên DB đang dùng. Dùng tài khoản quản trị để tạo DB và cấp quyền, sau đó thoát.
@@ -68,29 +70,93 @@ exit
 
 Không chạy PHP bằng root. [Auth](app/model/auth.php) chỉ ghi users.last_login. [Thể loại](app/model/categories.php) đọc categories và books, thêm và xóa trên categories. [Lịch sử](app/model/ledger_history.php) đọc book_transactions, books, users và categories. Chỉ cấp INSERT trên categories cho No3. Nếu tài khoản đã có quyền G1 cũ, chạy riêng lệnh GRANT cho categories ở trên rồi kiểm tra SHOW GRANTS. Không cấp DDL hoặc quyền toàn schema. Quyền này chỉ dành cho demo T2.
 
-### Quyền ngoài T2 trên dev 53abfab
+## 2.1. T4 tích lũy · tài khoản ứng dụng riêng
 
-Không chạy cả nhóm lệnh sau cho demo T2. Nếu thử riêng một thao tác trên DB dùng một lần, quản trị viên chỉ cấp phần tương ứng ngoài quyền G1. Dùng đúng account và host ở trên, kiểm tra SHOW GRANTS, thu hồi phần bổ sung sau test. Tránh chạy đồng thời các test làm thay đổi cùng bộ seed.
+Dùng cấu hình này cho các luồng đã tích hợp ở dev `c5e7d32`, kể cả T2. Nếu chỉ demo T2, giữ nguyên mục 2. Không cộng dồn hai bộ quyền hoặc dùng tài khoản fixture của các bài test.
 
-| Thao tác | Quyền tăng thêm |
-|---|---|
-| [No8](app/model/users.php) danh sách, lọc | Không cần thêm |
-| Khóa và mở khóa | `GRANT UPDATE(status) ON library_t2.users TO 'library_t2_app'@'127.0.0.1';` |
-| Xóa có điều kiện | `DELETE` trên users. Giữ SELECT trên book_transactions để chặn bạn đọc có lịch sử. Chỉ thử trên DB riêng và thư mục avatar thử có quyền ghi. |
-| [Quên mật khẩu](app/model/forgot.php) | `UPDATE(reset_requested, reset_requested_at)` trên users |
-| Admin reset | `UPDATE(password, reset_requested, reset_requested_at)` trên users. Cần [Composer](../docs/RUNTIME.md) và [SMTP](../docs/SMTP.md). Không dùng hộp thư cá nhân khi chưa được phép. |
-
-No9 thêm INSERT trên users. No14/15 cần INSERT, DELETE (thay pending quá hạn) và UPDATE(status, activation_token, token_expired) trên users. Xem [URL công khai và SMTP](../docs/WEB-014.md). Tách tài khoản theo phạm vi thử. T2 không cấp UPDATE categories của No4 hoặc quyền ghi sách, phiếu của các màn sau.
-
-**Đọc có khóa.** MySQL 8.4 yêu cầu SELECT và ít nhất một trong UPDATE, DELETE hoặc LOCK TABLES để dùng SELECT … FOR UPDATE. Trên DB thử 8.4.13, quyền UPDATE(last_login) sẵn có đủ cho câu khóa users của No8. Kiểm tra khóa bằng phiên ứng dụng trong transaction ngắn.
+1. Quản trị viên thực hiện mục 1 trên **DB thử mới**, thay mọi `library_t2` ở mục đó bằng `library_t4`. Kiểm tra đúng sáu bảng sau khi nhập schema và seed. Không chạy lại lệnh nhập trên DB có dữ liệu.
+2. Bỏ qua mục 2. Trong mysql của quản trị viên, chạy lệnh dưới cho TCP loopback. Nếu dùng Unix socket, đổi toàn bộ host của tài khoản trong mục này thành `localhost` và dùng cấu hình socket ở mục 3. Dừng nếu tài khoản đã tồn tại. GRANT không thu hồi quyền cũ hoặc quyền qua role.
+3. Lưu mật khẩu MySQL sinh ra trong kho bí mật trước khi tiếp tục. Không ghi kết quả CREATE USER vào log, ảnh hoặc PR.
 
 ```sql
-START TRANSACTION;
-SELECT id FROM users WHERE id = 1 FOR UPDATE;
-ROLLBACK;
+CREATE USER 'library_t4_app'@'127.0.0.1' IDENTIFIED BY RANDOM PASSWORD;
 ```
 
-[No11](app/model/lend.php) khóa thêm books. SELECT đơn thuần trên books trả 1142. Đối chứng trên sandbox, cấp tạm `UPDATE(quantity)` trên books cho phép khóa rồi đã thu hồi. Quyền đó cũng cho phép sửa số lượng. Không thêm mặc định vào T2. No11 còn đọc loan_rules và ghi INSERT vào book_transactions. Cần duyệt quyền riêng trước triển khai. Sau #67, xem [lend_http.php](tests/lend_http.php) để đặt WEB026_TEST_DSN và tài khoản thử đúng DB riêng. Đây là kiểm thử ngoài T2.
+Sau khi tạo thành công, cấp quyền theo cột. DELETE áp dụng cho cả bảng, nên điều kiện xóa và quyền Admin vẫn phải kiểm tra tại API.
+
+```sql
+GRANT SELECT (id, login_id, password, actived_flag)
+  ON library_t4.admins TO 'library_t4_app'@'127.0.0.1';
+
+GRANT SELECT (id, name, email, user_code, type, password, avatar, description,
+              status, activation_token, token_expired, reset_requested, created),
+      INSERT (name, email, user_code, type, password, avatar, description, status,
+              activation_token, token_expired, reset_requested, reset_requested_at),
+      UPDATE (last_login, status, password, reset_requested, reset_requested_at,
+              activation_token, token_expired), DELETE
+  ON library_t4.users TO 'library_t4_app'@'127.0.0.1';
+
+GRANT SELECT (id, code, name, sort_order), INSERT (code, name, sort_order),
+      UPDATE (code, name, sort_order), DELETE
+  ON library_t4.categories TO 'library_t4_app'@'127.0.0.1';
+
+GRANT SELECT (id, category_id, isbn, name, author, publisher, publish_year,
+              shelf, quantity, cover, description),
+      INSERT (category_id, isbn, name, author, publisher, publish_year,
+              shelf, quantity, cover, description),
+      UPDATE (category_id, isbn, name, author, publisher, publish_year,
+              shelf, quantity, cover, description), DELETE
+  ON library_t4.books TO 'library_t4_app'@'127.0.0.1';
+
+GRANT SELECT (user_type, max_books, loan_days, renew_days, max_renew)
+  ON library_t4.loan_rules TO 'library_t4_app'@'127.0.0.1';
+
+GRANT SELECT (id, book_id, user_id, borrowed_date, return_plan_date,
+              return_actual_date, renew_count, description),
+      INSERT (book_id, user_id, borrowed_date, return_plan_date,
+              return_actual_date, renew_count, lend_admin_id, description),
+      UPDATE (return_plan_date, renew_count, return_actual_date, return_admin_id)
+  ON library_t4.book_transactions TO 'library_t4_app'@'127.0.0.1';
+
+SHOW GRANTS FOR 'library_t4_app'@'127.0.0.1';
+exit
+```
+
+### Đối chiếu câu lệnh và quyền
+
+| Bảng | Truy vấn của ứng dụng |
+|---|---|
+| admins | [Auth](app/model/auth.php) tra login, hash và cờ hoạt động, kiểm tra lại phiên theo ID. Chỉ đọc. |
+| users | Auth ghi last_login. [Quên mật khẩu](app/model/forgot.php) ghi cờ và thời điểm. [No8](app/model/users.php) tìm, khóa/mở, xóa khi chưa có lịch sử và reset sau yêu cầu. [No9](app/model/reader_create.php) tạo tài khoản active. [No14/15](app/model/registration.php) đọc created, thay pending quá hạn bằng DELETE và INSERT, kích hoạt bằng UPDATE có điều kiện. Không cấp sửa email, tên, mã hoặc loại. |
+| categories | [Thể loại](app/model/categories.php) đọc, thêm, sửa code/name/sort_order và xóa khi không còn sách. |
+| books | [Kho sách](app/model/books.php) tìm, thêm, sửa cả cover và quantity, xóa nếu chưa có lịch sử. Đọc phiếu mở để kiểm tra tồn. |
+| loan_rules | [Quy định](app/common/loan_rule.php) chỉ đọc hạn mức theo loại bạn đọc khi mượn và gia hạn. |
+| book_transactions | [Mượn](app/model/lend.php) INSERT phiếu và lend_admin_id. [Sổ mượn](app/model/ledger.php) gia hạn chỉ sửa return_plan_date/renew_count, trả chỉ sửa return_actual_date/return_admin_id. [Lịch sử](app/model/ledger_history.php) đọc và nối sách, thể loại, bạn đọc. Không cấp xóa phiếu hoặc đổi người mượn. |
+
+**Khóa và tồn kho.** MySQL 8.4 yêu cầu SELECT và ít nhất một trong UPDATE, DELETE hoặc LOCK TABLES cho SELECT ... FOR UPDATE. Tài khoản T2 chỉ đọc books nên khóa sách có thể báo 1142. Trên DB thử trước đây, cấp tạm UPDATE(quantity) đã cho phép khóa, sau đó đã thu hồi. T4 có sẵn quyền UPDATE theo cột do nghiệp vụ quản lý kho, bạn đọc và phiếu. Không cần thêm LOCK TABLES. Giữ transaction mượn khóa users rồi books trước khi đếm và ghi phiếu. Sửa sách cũng khóa books, gia hạn khóa phiếu trong truy vấn nối users. Tồn khả dụng bằng quantity trừ số phiếu chưa trả. Mượn, gia hạn và trả không ghi quantity.
+
+### Chọn đúng tài khoản khi chạy
+
+Các bài test tạo fixture cần DB riêng và quyền riêng. Ví dụ [lend_http.php](tests/lend_http.php) yêu cầu WEB026_TEST_DSN trỏ web026_test. Không trỏ bài test đó vào library_t4.
+
+Trong mục 3 thay `DB_NAME` bằng `library_t4` và `DB_USER` bằng `library_t4_app` **trước khi chạy** khối lệnh cho hệ điều hành tương ứng. Nhập mật khẩu vừa tạo khi được hỏi. Với T4, cài [Composer và kiểm tra Argon2id](../docs/RUNTIME.md), cấu hình [SMTP](../docs/SMTP.md), [PUBLIC_API_BASE_URL và PUBLIC_APP_URL](../docs/WEB-014.md) và cho tiến trình PHP ghi vào web/avatar, web/cover. Chỉ gửi thư tới hộp thư được phép.
+
+Từ gốc repo, sau mục 3, dùng chính PHP và ini sẽ chạy API. Chạy lệnh sau bằng Bash hoặc PowerShell 7.3+ để kiểm tra danh tính, quyền thực tế và khóa trước khi mở Vue.
+
+```sh
+php -r 'require "final-api/app/common/db.php";
+$d = db();
+print_r($d->query("SELECT CURRENT_USER(), DATABASE(), @@session.time_zone")->fetch());
+print_r($d->query("SHOW GRANTS")->fetchAll(PDO::FETCH_COLUMN));
+$d->beginTransaction();
+try {
+    foreach (["users","books","book_transactions"] as $table) {
+        $d->query("SELECT id FROM $table WHERE id = 1 FOR UPDATE")->fetchAll();
+    }
+} finally { $d->rollBack(); }'
+```
+
+Đối chiếu đúng tài khoản và host, DB library_t4, +07:00 và sáu GRANT trên. USAGE không cấp quyền truy cập dữ liệu. Dừng nếu có quyền ghi rộng hơn, quyền DDL, GRANT OPTION hoặc lỗi khóa. Tiếp tục mục 4 với tên DB T4. Nếu thay đổi truy vấn, đối chiếu lại cả cột đọc trong WHERE, JOIN và biểu thức UPDATE trước khi cấp thêm quyền.
 
 ## 3. Cấu hình môi trường cho tiến trình PHP
 
@@ -141,7 +207,7 @@ Với Windows PowerShell 5.1, chuyển mã qua stdin để giữ dấu nháy.
 '<?php require "final-api/app/common/db.php"; print_r(db()->query("SELECT DATABASE(), VERSION(), @@session.time_zone, (SELECT COUNT(*) FROM admins), (SELECT COUNT(*) FROM users)")->fetch());' | php
 ```
 
-Kết quả mong đợi là library_t2, MySQL 8.4.x, +07:00, 3 admin và 7 user. Khi đó mới chạy server local.
+Kết quả mong đợi ngay sau seed là library_t2 (T2) hoặc library_t4 (T4), MySQL 8.4.x, +07:00, 3 admin và 7 user. Khi đó mới chạy server local.
 
 ```sh
 php -S 127.0.0.1:8000 -t final-api
