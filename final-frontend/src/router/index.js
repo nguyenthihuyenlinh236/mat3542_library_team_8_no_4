@@ -47,9 +47,17 @@ export default createRouter({
       component: AdminLayout,
       children: [
         { path: '', name: 'admin-books', component: () => import('../views/BookListView.vue') },
+        { path: 'new', name: 'admin-book-create', component: () => import('../views/BookEditorView.vue') },
+        { path: ':id/edit', name: 'admin-book-edit', component: () => import('../views/BookEditorView.vue'), props: true },
       ],
     },
-    { path: '/admin/lend', name: 'admin-lend', component: () => import('../views/AdminLendView.vue') },
+    {
+      path: '/admin/lend',
+      component: AdminLayout,
+      children: [
+        { path: '', name: 'admin-lend', component: () => import('../views/AdminLendView.vue') },
+      ],
+    },
     { path: '/admin/ledger-history', name: 'admin-loan-history', component: AdminLoanHistory },
     {
       path: '/admin/ledger-history/books/:bookId',

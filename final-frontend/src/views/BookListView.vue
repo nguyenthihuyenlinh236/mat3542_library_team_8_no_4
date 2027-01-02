@@ -116,6 +116,7 @@ onUnmounted(() => {
   <section class="catalog" aria-labelledby="catalog-title" :aria-busy="busy">
     <div class="heading">
       <h1 id="catalog-title">SÁCH &gt; TÌM KIẾM</h1>
+      <RouterLink :to="{ name: 'admin-book-create' }">Thêm mới</RouterLink>
       <RouterLink to="/admin">Trở về trang chủ</RouterLink>
     </div>
     <form @submit.prevent="search">
@@ -159,6 +160,7 @@ onUnmounted(() => {
                 {{ book.available_quantity > 0 ? `Còn ${book.available_quantity}` : 'Hết' }}
               </span></td>
               <td class="actions">
+                <RouterLink :to="{ name: 'admin-book-edit', params: { id: book.id } }" :aria-label="'Sửa sách ' + book.name">Sửa</RouterLink>
                 <button :disabled="busy" :aria-label="'Xóa sách ' + book.name" @click="remove(book)">Xóa</button>
               </td>
             </tr>

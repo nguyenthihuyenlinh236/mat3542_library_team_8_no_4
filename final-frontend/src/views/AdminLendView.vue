@@ -169,14 +169,14 @@ function resetForm() {
       <div class="field-group">
         <label>Tìm sách còn trong kho</label>
         <div class="search-row">
-          <input v-model="bookQuery" type="text" :disabled="busy" placeholder="Tên sách hoặc ISBN" @keyup.enter="searchBooks" />
+          <input v-model="bookQuery" type="text" :disabled="busy" placeholder="Tên sách, tác giả hoặc ISBN" @keyup.enter="searchBooks" />
           <button type="button" :disabled="busy" @click="searchBooks">Tìm sách</button>
         </div>
         <p v-if="errors.book_id" class="field-error">{{ errors.book_id }}</p>
         <ul v-if="books.length" class="pick-list">
           <li v-for="b in books" :key="b.id">
             <button type="button" :disabled="busy" :class="{ active: selectedBook?.id === b.id }" @click="selectedBook = b">
-              {{ b.name }} ({{ b.isbn || 'Không ISBN' }}) — Còn {{ b.available_quantity }}
+              {{ b.name }} — {{ b.author }} ({{ b.isbn || 'Không ISBN' }}, kệ {{ b.shelf }}) — Còn {{ b.available_quantity }}
             </button>
           </li>
         </ul>
@@ -200,7 +200,7 @@ function resetForm() {
     <div v-else-if="step === 2" class="lend-confirm">
       <h2>Xác nhận phiếu mượn</h2>
       <p><strong>Bạn đọc:</strong> {{ validatedSnapshot?.user?.name }} ({{ validatedSnapshot?.user?.user_code }})</p>
-      <p><strong>Sách:</strong> {{ validatedSnapshot?.book?.name }}</p>
+      <p><strong>Sách:</strong> {{ validatedSnapshot?.book?.name }} (kệ {{ validatedSnapshot?.book?.shelf || '-' }})</p>
       <p><strong>Ngày mượn:</strong> {{ validatedSnapshot?.borrowed_date }} | <strong>Hạn trả:</strong> {{ validatedSnapshot?.return_plan_date }}</p>
       <p><strong>Ghi chú:</strong> {{ validatedSnapshot?.description || '(Không có)' }}</p>
       <div class="actions">
