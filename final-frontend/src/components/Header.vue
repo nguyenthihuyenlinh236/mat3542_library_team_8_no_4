@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, ApiError, resolveApiBase } from '../services/api.js'
 
+const emit = defineEmits(['authenticated'])
 const props = defineProps({ requiredRole: { type: String, required: true } })
 const router = useRouter()
 const account = ref(null)
@@ -21,6 +22,12 @@ const avatar = computed(() => {
   if (!account.value?.avatar || imageFailed.value) return null
   return new URL('../../web/avatar/' + encodeURIComponent(account.value.avatar), base).href
 })
+
+function updateReader({ name, avatar }) {
+  if (account.value?.role !== 'user') return
+  imageFailed.value = false
+  Object.assign(account.value, { name, avatar })
+}
 
 function handleError(error) {
   if (error instanceof ApiError) {
@@ -47,6 +54,7 @@ async function loadSession() {
       return router.replace('/login')
     }
     account.value = data
+    emit('authenticated')
   } catch (error) {
     if (!signal.aborted) handleError(error)
   }
@@ -95,12 +103,12 @@ onUnmounted(() => {
         </button>
         <section v-if="open">
           <small>Đăng nhập lúc: {{ account.login_at }}</small>
-          <RouterLink v-if="account.role === 'user'" to="/user/profile">My Profile</RouterLink>
+          <RouterLink v-if="account.role === 'user'" to="/user/profile" @click="open = false">My Profile</RouterLink>
           <button :disabled="busy" @click="logout">Logout</button>
         </section>
       </div>
     </header>
-    <slot />
+    <slot :updateReader="updateReader" :avatar="avatar" />
   </template>
 </template>
 
